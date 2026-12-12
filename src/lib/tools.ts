@@ -1,0 +1,8 @@
+// Zakładka „Narzędzia”: darmowe generatory. Każdy to osobna strona HTML z public/tools/, osadzona w ramce.
+
+export type Tool = { key: string; name: string; src: string };
+
+export const tools: Tool[] = [
+  { key: "3d", name: "Napis 3D", src: "/tools/generator-logo/index.html" },
+  { key: "pikselowy", name: "Napis pikselowy", src: "/tools/generator-napisow/index.html" },
+];

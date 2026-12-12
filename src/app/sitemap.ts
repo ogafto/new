@@ -20,6 +20,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.8,
       images: c.works.filter((w) => !isVideo(w.image)).slice(0, 50).map((w) => abs(w.image)),
     })),
+    { url: `${site.url}/narzedzia`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     { url: `${site.url}/polityka-prywatnosci`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

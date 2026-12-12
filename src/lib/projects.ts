@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { cache } from "react";
 import sharp from "sharp";
 import { all, one, run } from "./db";
 import { id } from "./auth/crypto";
@@ -214,8 +215,8 @@ async function fillSizes(rows: WorkRow[]) {
 
 const ORDER = "ORDER BY sort, created_at DESC";
 
-/** Opublikowane kategorie z opublikowanymi pracami (puste kategorie się nie pokazują) */
-export async function getPortfolio(): Promise<CategoryFull[]> {
+/** Opublikowane kategorie z opublikowanymi pracami (puste kategorie się nie pokazują). cache: strona i pasek nawigacji czytają bazę raz na render */
+export const getPortfolio = cache(async (): Promise<CategoryFull[]> => {
   await prepare();
   const [cats, rows] = await Promise.all([all<CatRow>(`SELECT * FROM categories WHERE published = 1 ${ORDER}`), all<WorkRow>(`SELECT * FROM projects WHERE published = 1 ${ORDER}`)]);
   await fillSizes(rows);
@@ -227,7 +228,7 @@ export async function getPortfolio(): Promise<CategoryFull[]> {
       return { ...c, works: items, image: c.cover || items[0]?.image || "" };
     })
     .filter((c) => c.works.length > 0);
-}
+});
 
 /** Najnowsze prace ze wszystkich kategorii (miniatury w hero) */
 export function latestWorks(cats: CategoryFull[], n = 4) {

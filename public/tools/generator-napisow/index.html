@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator napisów pikselowych</title>
+<link rel="stylesheet" href="../afto.css">
+<style>
+/* układ generatora pikselowego; wspólne elementy (kolory, kapsuły, suwaki, kafelki) są w ../afto.css */
+body{overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+.panel{overflow:auto;overscroll-behavior:contain;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 30%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85);display:grid;gap:12px;align-content:start}
+h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
+.karta{padding:16px;display:grid;gap:12px}
+.akt{margin-left:auto;color:var(--ink);font-weight:500}
+.dwa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dwa .btn{width:100%;padding:0 12px;font-size:14px}
+.trzy{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+#kol2{display:grid;gap:12px}#kol2[hidden]{display:none}
+.kol{display:grid;gap:6px;justify-items:center;font-size:12px;color:var(--muted)}
+.kol input{width:100%;height:34px;border:1px solid var(--line-2);border-radius:999px;background:none;padding:3px;cursor:pointer}
+.kol input::-webkit-color-swatch-wrapper{padding:0}
+.kol input::-webkit-color-swatch{border:0;border-radius:999px}
+.kol input::-moz-color-swatch{border:0;border-radius:999px}
+.suw{display:grid;gap:6px}
+.scena{position:relative;min-height:0}
+.szach{position:absolute;inset:0;display:grid;place-items:center;padding:48px}
+.szach canvas{width:100%;height:100%;max-height:440px;object-fit:contain;image-rendering:pixelated}
+.siatka-p{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.chip.jak{display:grid;place-items:center;font-size:20px;font-weight:500;color:var(--muted)}
+/* telefon: podgląd napisu przyklejony u góry, pod nim ustawienia */
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
+  .scena{display:contents}
+  .szach{order:-1;position:sticky;top:0;z-index:2;height:32vh;min-height:170px;padding:18px;border-bottom:1px solid var(--line)}
+  .panel{order:1;overflow:visible;margin:12px 10px;padding:12px;border-radius:24px}
+}
+.w-ramce .panel>h1{display:none}
+/* na afto.works/narzedzia: bez tła ramki, panel i podgląd to dwa osobne kafelki */
+.w-ramce body{background:none}
+.w-ramce .app{gap:16px}
+.w-ramce .panel{margin:0}
+.w-ramce .szach{border:1px solid var(--line);border-radius:28px}
+@media (max-width:820px){.w-ramce .szach{border-radius:24px}}
+</style>
+<script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia tytuł jest nad ramką</script>
+</head>
+<body>
+<div class="app">
+<aside class="panel">
+<h1>Generator napisów pikselowych</h1>
+<div class="linia otw" data-g="c">
+<div class="l-gl"><button type="button" class="l-otw" aria-expanded="true"><span class="l-nr">Linijka 1</span><span class="l-tekst"></span></button></div>
+<div class="l-tresc">
+<div class="pole"><input type="text" id="t1" value="AFTO" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Tekst linijki 1"></div>
+<div class="tyt">Kolory <span class="akt" id="akt_c"></span></div>
+<div class="siatka-p" id="presety_c"></div>
+<div class="hexrow"><label class="hexk"><input type="color" id="baza_c" aria-label="Własny kolor linijki 1"></label><b>#</b><input class="hex" data-for="baza_c" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor linijki 1 w HEX"></div>
+<details class="wiecej"><summary>Dokładne kolory</summary>
+<div class="trzy">
+<label class="kol">Blask<input type="color" id="c0"></label>
+<label class="kol">Góra<input type="color" id="c1"></label>
+<label class="kol">Środek<input type="color" id="c2"></label>
+<label class="kol">Dół<input type="color" id="c3"></label>
+<label class="kol">Obrys<input type="color" id="c4"></label>
+<label class="kol">Cień<input type="color" id="c5"></label>
+</div>
+</details>
+</div>
+</div>
+<button type="button" class="dodaj" id="dodaj"><b>+</b> Dodaj drugą linijkę</button>
+<div class="linia" data-g="d" hidden>
+<div class="l-gl"><button type="button" class="l-otw" aria-expanded="false"><span class="l-nr">Linijka 2</span><span class="l-tekst"></span></button><button type="button" class="l-usun" aria-label="Usuń drugą linijkę">×</button></div>
+<div class="l-tresc">
+<div class="pole"><input type="text" id="t2" value="WORKS" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Tekst linijki 2"></div>
+<div class="tyt">Kolory <span class="akt" id="akt_d"></span></div>
+<div class="siatka-p" id="presety_d"></div>
+<div class="hexrow"><label class="hexk"><input type="color" id="baza_d" aria-label="Własny kolor linijki 2"></label><b>#</b><input class="hex" data-for="baza_d" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor linijki 2 w HEX"></div>
+<details class="wiecej"><summary>Dokładne kolory</summary>
+<div class="trzy">
+<label class="kol">Blask<input type="color" id="d0"></label>
+<label class="kol">Góra<input type="color" id="d1"></label>
+<label class="kol">Środek<input type="color" id="d2"></label>
+<label class="kol">Dół<input type="color" id="d3"></label>
+<label class="kol">Obrys<input type="color" id="d4"></label>
+<label class="kol">Cień<input type="color" id="d5"></label>
+</div>
+</details>
+</div>
+</div>
+<div class="karta">
+<div class="tyt">Kształt</div>
+<div class="suw"><div class="g"><span>Głębia 3D</span><b id="v_gl"></b></div><input type="range" id="gl" min="0" max="3" value="2"></div>
+<div class="suw"><div class="g"><span>Cień</span><b id="v_cien"></b></div><input type="range" id="cien" min="0" max="3" value="1"></div>
+<details class="wiecej"><summary>Więcej</summary>
+<div class="suw"><div class="g"><span>Odstęp linijek</span><b id="v_odst"></b></div><input type="range" id="odst" min="5" max="12" value="7"></div>
+<div class="suw"><div class="g"><span>Przesunięcie 2 linijki</span><b id="v_prz"></b></div><input type="range" id="prz" min="-12" max="12" value="0"></div>
+<label class="ch"><input type="checkbox" id="ostre"> Ostre rogi obrysu</label>
+</details>
+</div>
+<div class="karta">
+<div class="tyt">Pobierz</div>
+<div class="seg" id="skale"><button type="button" data-k="1">×1</button><button type="button" data-k="4">×4</button><button type="button" data-k="8" class="on">×8</button><button type="button" data-k="16">×16</button></div>
+<label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="1" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label>
+<button class="btn glowny" id="pob">Pobierz PNG</button>
+</div>
+</aside>
+<main class="scena"><div class="szach tlo-sceny"><canvas id="duzy" aria-label="Podgląd napisu"></canvas></div></main>
+</div>
+<script>
+const G={
+A:['.#####.','#######','##...##','#######','#######','##...##','##...##'],
+B:['######.','#######','##...##','######.','##...##','#######','######.'],
+C:['.######','#######','##.....','##.....','##.....','#######','.######'],
+D:['######.','#######','##...##','##...##','##...##','#######','######.'],
+E:['#######','#######','##.....','######.','##.....','#######','#######'],
+F:['#######','#######','##.....','######.','##.....','##.....','##.....'],
+G:['.######','#######','##.....','##.####','##...##','#######','.#####.'],
+H:['##...##','##...##','##...##','#######','##...##','##...##','##...##'],
+I:['###','###','###','###','###','###','###'],
+J:['.....##','.....##','.....##','.....##','##...##','#######','.#####.'],
+K:['##..###','##.###.','#####..','####...','#####..','##.###.','##..###'],
+L:['##.....','##.....','##.....','##.....','##.....','#######','#######'],
+M:['##...##','###.###','#######','#######','##.#.##','##...##','##...##'],
+N:['##...##','###..##','####.##','#######','##.####','##..###','##...##'],
+O:['.#####.','#######','##...##','##...##','##...##','#######','.#####.'],
+P:['######.','#######','##...##','#######','######.','##.....','##.....'],
+Q:['.#####.','#######','##...##','##...##','##.####','#######','.######'],
+R:['######.','#######','##...##','######.','##.###.','##..###','##...##'],
+S:['.######','#######','###....','.#####.','....###','#######','######.'],
+T:['#######','#######','..###..','..###..','..###..','..###..','..###..'],
+U:['##...##','##...##','##...##','##...##','##...##','#######','.#####.'],
+V:['##...##','##...##','##...##','##...##','###.###','.#####.','..###..'],
+W:['##...##','##...##','##...##','##.#.##','#######','###.###','##...##'],
+X:['##...##','###.###','.#####.','..###..','.#####.','###.###','##...##'],
+Y:['##...##','##...##','###.###','.#####.','..###..','..###..','..###..'],
+Z:['#######','#######','....###','..###..','###....','#######','#######'],
+'Ł':['.##....','.##.##.','.####..','###....','.##....','.######','.######'],
+0:['.#####.','#######','##..###','##.#.##','###..##','#######','.#####.'],
+1:['.###','####','.###','.###','.###','.###','.###'],
+2:['.#####.','#######','....###','.#####.','###....','#######','#######'],
+3:['######.','#######','....###','..####.','....###','#######','######.'],
+4:['##...##','##...##','#######','#######','.....##','.....##','.....##'],
+5:['#######','#######','##.....','######.','.....##','#######','######.'],
+6:['.######','#######','##.....','######.','##...##','#######','.#####.'],
+7:['#######','#######','....###','...###.','..###..','..###..','..###..'],
+8:['.#####.','##...##','#######','.#####.','##...##','#######','.#####.'],
+9:['.#####.','##...##','#######','.######','.....##','#######','######.'],
+' ':['...','...','...','...','...','...','...'],
+'.':['...','...','...','...','...','###','###'],
+'-':['....','....','####','####','....','....','....'],
+'!':['###','###','###','###','...','###','###'],
+'?':['.#####.','#######','....###','..####.','..##...','.......','..###..']
+};
+const AKC=['....###','..###..'],KROP=['..###..','..###..'],OGON=['....##.','.....##'];
+const PL={'Ą':['A',null,OGON],'Ć':['C',AKC],'Ę':['E',null,OGON],'Ń':['N',AKC],'Ó':['O',AKC],'Ś':['S',AKC],'Ź':['Z',AKC],'Ż':['Z',KROP]};
+const PRESETY=[
+['Złoty',['#fcf364','#fce425','#fcc921','#e57914','#583600','#160d00']],
+['Lodowy',['#e9fbff','#a2e9ff','#5cc6f2','#2a78c8','#0d2a55','#050d1c']],
+['Szmaragd',['#e0ffb5','#8ff05a','#4fcf3a','#22893a','#0f3d16','#041204']],
+['Krwisty',['#ffd3cb','#ff6a5a','#e8362e','#9c1020','#3d0508','#120102']],
+['Lawa',['#fff3a0','#ffb53a','#ff7a1a','#d63a12','#4a1004','#160401']],
+['Srebrny',['#ffffff','#e4e8f0','#c2c9d6','#8a93a6','#2b3040','#0c0e14']],
+['Różowy',['#ffe1f2','#ff9ccf','#ff6fb5','#d13a8a','#4a0f30','#14040d']],
+['Miętowy',['#e6fff7','#8ff5d8','#3fdcb4','#129078','#06362c','#02120e']],
+['Fioletowy',['#f3e6ff','#c99bff','#9b5cff','#6a2fd0','#250c4d','#0b0418']],
+['Pomarańczowy',['#ffe8c2','#ffb347','#ff8c1a','#c65a08','#3f1a02','#140800']],
+['Diamentowy',['#e8ffff','#8ff3f0','#3fd8d4','#1a9aa0','#063a3d','#021213']],
+['Neonowy',['#f4ffd0','#d4ff5a','#a8f01a','#5fae0a','#1c3a02','#081201']],
+['Błękitny',['#e3ecff','#9db8ff','#5b85ff','#2e4fd6','#0b1a52','#03081c']],
+['Węglowy',['#d9dce3','#8d93a0','#5f6573','#3a3f4a','#0c0d10','#040405']]
+];
+// tęcza: każda litera dostaje swoją paletę (blask, góra, środek, dół, obrys, cień) z odcienia
+function hslRgb(h,s,l){const f=n=>{const k=(n+h*12)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))))};return [f(0),f(8),f(4)]}
+const paleta=h=>[[.9,.9],[.68,.95],[.56,.9],[.4,.85],[.14,.7],[.05,.6]].map(([l,s])=>hslRgb(h,s,l));
+const $=id=>document.getElementById(id);
+const hex=h=>[parseInt(h.slice(1,3),16),parseInt(h.slice(3,5),16),parseInt(h.slice(5,7),16)];
+const PAD=7;
+function glif(ch){
+  if(PL[ch]){const [b,a,o]=PL[ch];return {r:G[b],a,o}}
+  return G[ch]?{r:G[ch]}:null;
+}
+function nowa(w,h){return {w,h,d:new Uint8ClampedArray(w*h*4)}}
+function px(L,x,y,c){if(x<0||y<0||x>=L.w||y>=L.h)return;const i=(y*L.w+x)*4;L.d[i]=c[0];L.d[i+1]=c[1];L.d[i+2]=c[2];L.d[i+3]=255}
+function pelny(L,x,y){return x>=0&&y>=0&&x<L.w&&y<L.h&&L.d[(y*L.w+x)*4+3]>0}
+function oprawa(L,obrys,cien,odl,ostre){
+  const s=[];for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++)if(pelny(L,x,y))s.push(y*L.w+x);
+  const jest=new Uint8Array(L.w*L.h);for(const i of s)jest[i]=1;
+  const n=ostre?[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]:[[1,0],[-1,0],[0,1],[0,-1]];
+  const ob=[];
+  for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++){if(jest[y*L.w+x])continue;if(n.some(([a,b])=>{const X=x+a,Y=y+b;return X>=0&&Y>=0&&X<L.w&&Y<L.h&&jest[Y*L.w+X]}))ob.push([x,y])}
+  for(const [x,y] of ob){px(L,x,y,obrys);jest[y*L.w+x]=1}
+  const ci=[];
+  for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++){if(jest[y*L.w+x])continue;for(let k=1;k<=odl;k++){const X=x-k,Y=y-k;if(X>=0&&Y>=0&&jest[Y*L.w+X]){ci.push([x,y]);break}}}
+  for(const [x,y] of ci)px(L,x,y,cien);
+}
+function wiersz(txt,P,K,tecza){
+  const gl=[...txt.toUpperCase()].map(glif).filter(Boolean);
+  if(!gl.length)return null;
+  const sz=gl.reduce((s,g)=>s+g.r[0].length,0)+gl.length-1;
+  const top=PAD+4,w=sz+PAD*2,h=top+9+P.gl+PAD;
+  const F=new Uint8Array(w*h),R=new Int8Array(w*h),N=new Uint8Array(w*h);
+  const pisz=(rows,x0,y0,ry0,n)=>rows.forEach((r,j)=>[...r].forEach((c,i)=>{if(c==='#'){const k=(y0+j)*w+x0+i;F[k]=1;R[k]=ry0+j;N[k]=n}}));
+  let x=PAD;
+  gl.forEach((g,n)=>{
+    const gw=g.r[0].length;
+    pisz(g.r,x,top,0,n);
+    if(g.a)pisz(g.a,x+gw-7,top-4,-4,n);
+    if(g.o)pisz(g.o,x+gw-7,top+7,7,n);
+    x+=gw+1;
+  });
+  // tęcza: od czerwieni do fioletu, litera po literze
+  const PAL=tecza?gl.map((g,n)=>paleta(gl.length>1?n/(gl.length-1)*.82:0)):null;
+  const kol=k=>PAL?PAL[N[k]]:K;
+  const L=nowa(w,h);
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+    const k=y*w+x;
+    if(F[k]){
+      const KK=kol(k),c=(y===0||!F[k-w])?KK[0]:(R[k]<=3?KK[1]:KK[2]);
+      px(L,x,y,c);
+    }else for(let d=1;d<=P.gl;d++)if(y-d>=0&&F[k-d*w]&&(R[k-d*w]>=0||d===1)){px(L,x,y,kol(k-d*w)[3]);break}
+  }
+  oprawa(L,tecza?[26,16,40]:K[4],tecza?[9,6,16]:K[5],P.cien,P.ostre);
+  return {L,ox:PAD,oy:top,sz};
+}
+function zloz(P){
+  const a=wiersz(P.t1,P,P.c,P.tc),b=wiersz(P.t2,P,P.d,P.td);
+  const war=[];
+  if(a)war.push({...a,x:0,y:0});
+  if(b)war.push({...b,x:a?Math.round((a.sz-b.sz)/2)+P.prz:0,y:a?P.odst:0});
+  if(!war.length)return null;
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const v of war){
+    const L=v.L;
+    for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++)if(L.d[(y*L.w+x)*4+3]){const X=v.x-v.ox+x,Y=v.y-v.oy+y;x0=Math.min(x0,X);y0=Math.min(y0,Y);x1=Math.max(x1,X);y1=Math.max(y1,Y)}
+  }
+  const W=nowa(x1-x0+1,y1-y0+1);
+  for(const v of war){
+    const L=v.L;
+    for(let y=0;y<L.h;y++)for(let x=0;x<L.w;x++){const i=(y*L.w+x)*4;if(L.d[i+3])px(W,v.x-v.ox+x-x0,v.y-v.oy+y-y0,[L.d[i],L.d[i+1],L.d[i+2]])}
+  }
+  return W;
+}
+let skala=8,szer=0; // szer: szerokość pliku wpisana ręcznie (0 = szerokość napisu × skala)
+function stan(){
+  const c=[0,1,2,3,4,5].map(i=>hex($('c'+i).value));
+  const d=osobne?[0,1,2,3,4,5].map(i=>hex($('d'+i).value)):c;
+  const n=id=>+$(id).value;
+  for(const id of ['gl','cien','odst','prz'])$('v_'+id).textContent=$(id).value;
+  document.querySelectorAll('input[type=range]').forEach(r=>r.style.setProperty('--p',(r.value-r.min)/(r.max-r.min)*100+'%')); // wypełnienie suwaka
+  return {t1:$('t1').value,t2:$('t2').value,c,d,tc:tecza.c,td:osobne?tecza.d:tecza.c,gl:n('gl'),cien:n('cien'),odst:n('odst'),prz:n('prz'),ostre:$('ostre').checked};
+}
+function doCanvas(W,sk,cw=W.w*sk,ch=W.h*sk){
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;
+  const x=c.getContext('2d');
+  const t=document.createElement('canvas');t.width=W.w;t.height=W.h;t.getContext('2d').putImageData(new ImageData(W.d,W.w,W.h),0,0);
+  x.imageSmoothingEnabled=false;x.drawImage(t,0,0,c.width,c.height);
+  return c;
+}
+let ostatni=null;
+function odswiez(){
+  const P=stan();
+  ostatni=zloz(P);
+  const d=$('duzy');
+  if(ostatni){const b=doCanvas(ostatni,8);d.width=b.width;d.height=b.height;d.getContext('2d').drawImage(b,0,0)}else{d.width=1;d.height=1}
+  const [w,h]=ostatni?wymiary():[0,0];
+  if(document.activeElement!==$('ew'))$('ew').value=w||'';
+  $('eh').textContent=h||'–';
+  if(!osobne)$('baza_d').value=$('c2').value;
+  linie();
+  window.kolorSync?.();
+}
+function wymiary(){
+  const w=Math.min(8000,szer||ostatni.w*skala);
+  return [w,Math.max(1,Math.round(w*ostatni.h/ostatni.w))];
+}
+const nazwaPliku=()=>([$('t1').value,$('t2').value].map(t=>t.trim()).filter(Boolean).join(' ')||'napis').replace(/[^\p{L}\p{N}]+/gu,'_');
+function pobierz(){
+  if(!ostatni)return;
+  const [w,h]=wymiary();
+  doCanvas(ostatni,1,w,h).toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nazwaPliku()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png');
+}
+// kolory: kafelki presetów + tęcza; ręczna zmiana koloru odznacza preset („Własne”)
+const tecza={c:false,d:false};
+let osobne=false,pokazDol=true; // osobne: 2 linijka ma własne kolory; pokazDol: 2 linijka dodana plusem
+function zaznacz(g,v){
+  $('presety_'+g).querySelectorAll('.chip').forEach(b=>b.classList.toggle('on',b.dataset.p===String(v)));
+  $('akt_'+g).textContent=v==='='?'Jak linijka 1':v==='t'?'Tęcza':v===null?'Własne':PRESETY[v][0];
+  if(v!=='t'&&v!==null)$('baza_'+g).value=$((v==='='?'c':g)+'2').value;
+}
+function ustawPreset(i,g){
+  PRESETY[i][1].forEach((c,k)=>$(g+k).value=c);
+  tecza[g]=false;zaznacz(g,i);
+}
+for(const g of ['c','d']){
+  $('presety_'+g).innerHTML=(g==='d'?'<button type="button" class="chip jak" data-p="=" title="Jak linijka 1" aria-label="Kolory jak linijka 1">=</button>':'')+PRESETY.map(([n,c],i)=>`<button type="button" class="chip" data-p="${i}" title="${n}" aria-label="${n}" style="background:linear-gradient(180deg,${c[1]} 0 34%,${c[2]} 34% 67%,${c[3]} 67%)"></button>`).join('')+
+    '<button type="button" class="chip" data-p="t" title="Tęcza" aria-label="Tęcza: każda litera w innym kolorze" style="background:linear-gradient(135deg,#ff4d4d,#ffd84a,#3df07a,#22d8f0,#5b6bff,#d14aff)"></button>';
+  $('presety_'+g).onclick=e=>{
+    const b=e.target.closest('.chip');if(!b)return;
+    if(b.dataset.p==='='){osobne=false;zaznacz(g,'=')}
+    else{if(g==='d')osobne=true;if(b.dataset.p==='t'){tecza[g]=true;zaznacz(g,'t')}else ustawPreset(+b.dataset.p,g)}
+    odswiez();
+  };
+}
+// rozmiar pliku: ×skala albo własna szerokość (wysokość zawsze w proporcji)
+const oznaczSkale=()=>$('skale').querySelectorAll('button').forEach(o=>o.classList.toggle('on',!szer&&+o.dataset.k===skala));
+$('skale').onclick=e=>{const b=e.target.closest('button');if(!b)return;skala=+b.dataset.k;szer=0;oznaczSkale();odswiez()};
+$('ew').addEventListener('input',()=>{const v=Math.round(+$('ew').value);szer=v>0?Math.min(8000,v):0;oznaczSkale()});
+$('ew').addEventListener('blur',odswiez);
+// jeden kolor → cała paleta linijki (blask, góra, środek, dół, obrys, cień)
+const mieszaj=(a,b,t)=>'#'+[1,3,5].map(i=>{const x=parseInt(a.slice(i,i+2),16),y=parseInt(b.slice(i,i+2),16);return Math.round(x+(y-x)*t).toString(16).padStart(2,'0')}).join('');
+const zBazy=k=>[mieszaj(k,'#ffffff',.6),mieszaj(k,'#ffffff',.25),k,mieszaj(k,'#000000',.32),mieszaj(k,'#000000',.82),mieszaj(k,'#000000',.93)];
+for(const g of ['c','d'])$('baza_'+g).addEventListener('input',()=>{zBazy($('baza_'+g).value).forEach((c,k)=>$(g+k).value=c);tecza[g]=false;if(g==='d')osobne=true;zaznacz(g,null)});
+document.querySelectorAll('.panel input').forEach(e=>e.addEventListener('input',()=>{if(/^[cd]\d$/.test(e.id)){const g=e.id[0];tecza[g]=false;if(g==='d')osobne=true;zaznacz(g,null)}odswiez()}));
+// linijki: nagłówek rozwija ustawienia, druga linijka pod plusem
+const rozwin=g=>document.querySelectorAll('.linia').forEach(l=>{const on=l.dataset.g===g;l.classList.toggle('otw',on);l.querySelector('.l-otw').setAttribute('aria-expanded',on)});
+function linie(){
+  document.querySelectorAll('.linia').forEach(l=>l.querySelector('.l-tekst').textContent=$(l.dataset.g==='c'?'t1':'t2').value||'pusta');
+  $('dodaj').hidden=pokazDol;document.querySelector('.linia[data-g="d"]').hidden=!pokazDol;
+}
+document.querySelector('.panel').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;
+  if(b.classList.contains('l-otw')){const l=b.closest('.linia');rozwin(l.classList.contains('otw')?'':l.dataset.g)}
+  else if(b.id==='dodaj'){pokazDol=true;linie();rozwin('d');$('t2').focus()}
+  else if(b.classList.contains('l-usun')){pokazDol=false;$('t2').value='';rozwin('c');odswiez()}
+});
+$('pob').onclick=pobierz;
+ustawPreset(1,'d');
+zaznacz('d','=');
+ustawPreset(0,'c');
+odswiez();
+</script>
+<script src="../kolor.js"></script>
+</body>
+</html>

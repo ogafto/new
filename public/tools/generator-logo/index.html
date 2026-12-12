@@ -1,0 +1,958 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator logo 3D</title>
+<link rel="stylesheet" href="../afto.css">
+<style>
+/* układ generatora 3D; wspólne elementy (kolory, kapsuły, suwaki) są w ../afto.css */
+body{overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+.scena{position:relative;order:1;min-height:0}
+.scena canvas{position:absolute;inset:0;width:100%;height:100%}
+.info{position:absolute;left:0;right:0;bottom:16px;text-align:center;color:var(--dim);font-size:13px;pointer-events:none}
+.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
+.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:14px -6px 0;padding:0 6px 4px}
+.strona{display:none}.strona.on{display:grid;gap:12px}
+.karta{padding:4px 18px}
+.tyt{margin:8px 4px -2px}
+.suw{padding:13px 0;border-bottom:1px solid var(--line)}.suw:last-child{border:0}
+.pole{padding:0}
+.dwa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn.maly{height:44px;font-size:14px}
+.eksport{display:grid;gap:8px;margin-top:12px}
+.eksport .btn{width:100%;height:52px;font-size:16px}
+.kol{position:relative;display:flex;align-items:center;justify-content:space-between;height:50px;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px;cursor:pointer}
+.kol:last-child{border:0}
+.kol .k{position:relative;width:26px;height:26px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+.kol input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;border:0;padding:0}
+.siatka{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.motyw{--a:#8b6cff;display:flex;align-items:center;justify-content:space-between;gap:8px;height:46px;padding:0 9px 0 16px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--ink);font-size:14px;font-weight:500;cursor:pointer;transition:border-color .3s,background-color .3s}
+.motyw:hover{border-color:rgba(255,255,255,.35)}
+.motyw i{flex:none;width:28px;height:28px;border-radius:50%;background:linear-gradient(135deg,var(--a) 50%,var(--b) 50%);box-shadow:0 0 0 1px rgba(255,255,255,.16)}
+.motyw.on{border-color:rgba(180,162,255,.6);background:rgba(139,108,255,.1)}
+.grad{padding:14px 16px 12px}
+.g-tyt{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;color:var(--ink);font-size:14px}
+.mini{height:34px;min-width:44px;padding:0 14px;border-radius:999px;border:1px solid var(--line-2);background:none;color:var(--ink);font-weight:500;font-size:13px;cursor:pointer;transition:border-color .3s,background-color .3s,color .3s}
+.mini:hover{border-color:rgba(255,255,255,.35)}
+.mini.zn-plus,.mini.zn-minus{font-size:20px;line-height:1;padding:0}
+.mini.on{background:var(--ink);color:var(--bg);border-color:transparent}
+.mini:disabled{opacity:.35;cursor:default}
+.pasek{position:relative;padding-bottom:26px;touch-action:none;cursor:copy}
+.pasek .tlo{height:32px;border-radius:999px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.14)}
+.zn{position:absolute;top:32px;width:24px;height:24px;margin-left:-12px;padding:0;border:0;background:none;cursor:grab;touch-action:none}
+.zn::before{content:"";position:absolute;left:8px;top:1px;border:4px solid transparent;border-top:0;border-bottom:5px solid var(--muted)}
+.zn::after{content:"";position:absolute;left:5px;top:7px;width:14px;height:14px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--muted),0 3px 8px rgba(0,0,0,.7)}
+.zn.on::before{border-bottom-color:var(--ink)}
+.zn.on::after{box-shadow:0 0 0 2px var(--ink),0 0 0 5px rgba(139,108,255,.45),0 3px 8px rgba(0,0,0,.7)}
+.zn.usun{opacity:.25}
+.g-dol{display:flex;align-items:center;gap:10px}
+.g-dol .poz{flex:1;color:var(--muted);font-size:13px}
+.kst{position:relative;width:34px;height:34px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.2);cursor:pointer}
+.kst input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;cursor:pointer}
+.podp{color:var(--dim);font-size:13px;margin:2px 4px 0}
+.pokretla{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:18px 6px 14px}
+.pk{display:grid;justify-items:center;gap:4px;color:var(--ink);font-size:13px}
+.pk b{color:var(--muted);font-weight:500;font-size:13px}
+.pokretlo{--a:0deg;position:relative;width:80px;height:80px;margin-bottom:6px;border-radius:50%;cursor:grab;touch-action:none;background:radial-gradient(circle at 50% 28%,var(--surface-2),var(--bg) 70%);border:1px solid var(--line-2);box-shadow:0 0 0 6px var(--surface),0 0 0 7px var(--line)}
+.pokretlo:active{cursor:grabbing}
+.pokretlo::before{content:"";position:absolute;inset:4px;border-radius:50%;background:repeating-conic-gradient(from -.75deg,rgba(255,255,255,.22) 0 1.5deg,transparent 1.5deg 30deg);-webkit-mask:radial-gradient(circle,transparent 63%,#000 64%);mask:radial-gradient(circle,transparent 63%,#000 64%)}
+.pokretlo::after{content:"";position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--line-2)}
+.pokretlo i{position:absolute;inset:0;transform:rotate(var(--a))}
+.pokretlo i::before{content:"";position:absolute;left:50%;top:17px;height:23px;width:2px;margin-left:-1px;border-radius:2px;background:linear-gradient(var(--ink),transparent)}
+.pokretlo i::after{content:"";position:absolute;left:50%;top:10px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(139,108,255,.3),0 0 12px rgba(139,108,255,.9)}
+.linia:has(.wybor.otw){z-index:5}
+.wybor{position:relative}
+.wybor.otw{z-index:30}
+.wyb-btn{width:100%;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px;border-radius:999px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);cursor:pointer;font-size:18px;text-align:left;transition:border-color .3s}
+.wyb-btn:hover{border-color:rgba(255,255,255,.28)}
+.wyb-btn span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.wyb-btn small{margin-left:auto;font:12px Satoshi,system-ui,sans-serif;color:var(--muted)}
+.wyb-btn::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--ease)}
+.wybor.otw .wyb-btn{border-color:var(--accent-2)}
+.wybor.otw .wyb-btn::after{transform:translateY(2px) rotate(-135deg)}
+.lista{position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:320px;overflow:auto;padding:6px;border-radius:20px;border:1px solid var(--line-2);background:var(--surface-2);box-shadow:0 30px 60px -10px rgba(0,0,0,.85);display:none}
+.wybor.otw .lista{display:grid;gap:2px}
+.lista button{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;text-align:left;border:0;border-radius:14px;background:none;cursor:pointer;font-size:19px;color:var(--ink)}
+.lista button:hover{background:rgba(255,255,255,.05)}
+.lista button.on{background:rgba(139,108,255,.16);color:#fff}
+.lista small{font:12px Satoshi,system-ui,sans-serif;color:var(--muted)}
+.probki{display:flex;flex-wrap:wrap;gap:8px;padding:2px}
+.probka{width:28px;height:28px;border-radius:50%;border:0;padding:0;cursor:pointer;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.16);transition:transform .3s var(--ease)}
+.probka:hover{transform:scale(1.1)}
+.probka.on{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.linia .grad{background:rgba(255,255,255,.02)}
+.linia:not([data-w=kolor]) .probki,.linia:not([data-w=kolor]) .hexrow,.linia:not([data-w=gradient]) .grad{display:none}
+.tecza-pas{height:10px;border-radius:999px;background:linear-gradient(90deg,#ff4d4d,#ffd84a,#3df07a,#22d8f0,#5b6bff,#d14aff)}
+.linia:not([data-w=tecza]) .tecza-pas{display:none}
+.opcje{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+/* zakładka Tekstury: kafelki z podglądem „ABC” w kolorach i czcionce górnego napisu */
+.kafle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.kafel{display:grid;gap:7px;justify-items:center;padding:10px 6px 9px;border-radius:16px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:inherit;font-size:12.5px;line-height:1.2;cursor:pointer;transition:border-color .3s,color .3s,background-color .3s}
+.kafel:hover{border-color:var(--line-2);color:var(--ink)}
+.kafel.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+.kafel canvas{width:100%;height:auto}
+.nak-opcje{display:grid;gap:12px}.nak-opcje[hidden]{display:none}
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{display:block;height:auto;min-height:100vh}
+  .scena{position:sticky;top:0;z-index:2;height:40vh;border-bottom:1px solid var(--line)}
+  .panel{margin:12px 10px 16px;padding:12px;border-radius:24px}
+  .tresc{overflow:visible}
+  .eksport{position:sticky;bottom:10px;z-index:1;padding:6px;margin:12px -6px 0;border-radius:30px;border:1px solid var(--line);background:rgba(7,7,10,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+  .eksport .btn{height:48px}
+}
+/* na afto.works/narzedzia: bez tła ramki, panel i podgląd to dwa osobne kafelki */
+.w-ramce body{background:none}
+.w-ramce .app{gap:16px}
+.w-ramce .panel{margin:0}
+.w-ramce .scena{border:1px solid var(--line);border-radius:28px;overflow:hidden}
+@media (max-width:820px){.w-ramce .scena{border-radius:24px}.w-ramce .panel{margin:12px 0 0}}
+</style>
+<script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
+</head>
+<body>
+<div class="app">
+  <section class="scena tlo-sceny" id="scena"><canvas id="podglad" aria-label="Podgląd logo"></canvas><div class="info" id="info"></div></section>
+  <aside class="panel">
+    <div class="zakladki">
+      <button data-z="tekst" class="on">Napis</button><button data-z="kolory">Motywy</button><button data-z="tekstury">Tekstury</button><button data-z="efekty">Efekty</button>
+    </div>
+    <div class="tresc">
+      <div class="strona on" id="z-tekst">
+        <div class="linia otw" data-g="0">
+          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="true"><span class="l-nr">Linijka 1</span><span class="l-tekst"></span></button></div>
+          <div class="l-tresc">
+          <div class="pole"><input id="gora" type="text" aria-label="Tekst linijki 1" maxlength="24" autocomplete="off" spellcheck="false" placeholder="np. AFTO"></div>
+          <div class="wybor" data-fk="font"><button type="button" class="wyb-btn" aria-haspopup="listbox" aria-label="Czcionka górnego napisu"></button><div class="lista" role="listbox"></div></div>
+          <div class="seg" data-k="wyp0"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
+          <div class="probki" data-g="0"></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-kGora" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kGora" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
+          <div id="grad-0"></div>
+          <div class="tecza-pas"></div>
+          </div>
+        </div>
+        <button type="button" class="dodaj" id="dodaj"><b>+</b> Dodaj drugą linijkę</button>
+        <div class="linia" data-g="1" hidden>
+          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="false"><span class="l-nr">Linijka 2</span><span class="l-tekst"></span></button><button type="button" class="l-usun" aria-label="Usuń drugą linijkę">×</button></div>
+          <div class="l-tresc">
+          <div class="pole"><input id="dol" type="text" aria-label="Tekst linijki 2" maxlength="24" autocomplete="off" spellcheck="false" placeholder="np. MC"></div>
+          <div class="wybor" data-fk="fontDol"><button type="button" class="wyb-btn" aria-haspopup="listbox" aria-label="Czcionka dolnego napisu"></button><div class="lista" role="listbox"></div></div>
+          <div class="seg" data-k="wyp1"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
+          <div class="probki" data-g="1"></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-kDol" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kDol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
+          <div id="grad-1"></div>
+          <div class="tecza-pas"></div>
+          </div>
+        </div>
+        <div class="karta" id="tecza-box" hidden><div id="suwaki-tecza"></div></div>
+        <div class="opcje"><button class="btn prz" data-t="wielkie"><i></i>Wielkie litery</button></div>
+        <div class="tyt">Układ</div>
+        <div class="seg" data-k="uklad"><button data-v="pion">Pionowo</button><button data-v="poz">Poziomo</button><button data-v="kol">Kolumna</button></div>
+        <div class="tyt">Wyrównanie</div>
+        <div class="seg" data-k="wyr"><button data-v="lewo">Do lewej</button><button data-v="srodek">Środek</button><button data-v="prawo">Do prawej</button></div>
+        <div class="karta" id="suwaki-tekst"></div>
+      </div>
+      <div class="strona" id="z-kolory">
+        <div class="tyt">Gotowe motywy</div>
+        <div class="siatka" id="motywy"></div>
+        <div class="tyt">Kolory bryły</div>
+        <div class="karta" id="kolory"></div>
+        <p class="podp">Gradient ustawiasz przy napisie: wybierz „Gradient”, kliknij pod paskiem, żeby dodać punkt, przeciągnij go w dół, żeby usunąć.</p>
+      </div>
+      <div class="strona" id="z-tekstury">
+        <div class="tyt">Tekstura</div>
+        <div class="kafle" id="tekstury"></div>
+        <div class="tyt">Nakładka</div>
+        <div class="kafle" id="nakladki"></div>
+        <div class="nak-opcje" id="nak-opcje">
+          <div class="seg" data-k="mies"><button data-v="source-over">Zwykłe</button><button data-v="overlay">Nakładka</button><button data-v="multiply">Mnożenie</button><button data-v="screen">Jasne</button></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-nakKol" aria-label="Kolor nakładki"></label><b>#</b><input class="hex" data-for="c-nakKol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor nakładki w HEX"></div>
+          <div class="karta" id="suwaki-nak"></div>
+        </div>
+      </div>
+      <div class="strona" id="z-efekty">
+        <div class="tyt">Bryła 3D</div>
+        <div class="karta" id="suwaki-bryla"></div>
+        <div class="tyt">Rogi obrysu</div>
+        <div class="seg" data-k="rogi"><button data-v="okragle">Okrągłe</button><button data-v="ostre">Ostre</button></div>
+        <div class="tyt">Kierunki</div>
+        <div class="karta pokretla">
+          <div class="pk"><div class="pokretlo" data-k="swiatlo" tabindex="0" role="slider" aria-label="Kierunek światła"><i></i></div><span>Światło</span><b id="v-swiatlo"></b></div>
+          <div class="pk"><div class="pokretlo" data-k="pasyKat" tabindex="0" role="slider" aria-label="Kierunek gradientu"><i></i></div><span>Gradient</span><b id="v-pasyKat"></b></div>
+          <div class="pk"><div class="pokretlo" data-k="wcKat" tabindex="0" role="slider" aria-label="Strona wcięć"><i></i></div><span>Wcięcia</span><b id="v-wcKat"></b></div>
+        </div>
+        <div class="tyt">Litery</div>
+        <div class="karta" id="suwaki-litery"></div>
+        <div class="dwa"><button class="btn prz" data-t="pasy"><i></i>Pasy</button><button class="btn prz" data-t="wciecia"><i></i>Wcięcia</button></div>
+        <div class="tyt">Gradient i pasy</div>
+        <div class="karta" id="suwaki-pasy"></div>
+        <div class="tyt">Wcięcia (biała krawędź)</div>
+        <div class="karta" id="suwaki-wciecia"></div>
+        <div class="dwa"><button class="btn maly" id="losuj">Losuj rozrzut</button><button class="btn maly" id="reset">Domyślne</button></div>
+      </div>
+    </div>
+    <div class="eksport">
+      <label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="16" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label>
+      <div class="dwa"><button class="btn glowny png" id="png">PNG</button><button class="btn psd" id="psd">PSD</button></div>
+    </div>
+  </aside>
+</div>
+<script src="opentype.min.js"></script>
+<script src="czcionki.js"></script>
+<script src="psd.js"></script>
+<script src="../kolor.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const CAP = 300, TOL = 4, KLUCZ = 'generator-logo';
+
+const MOTYWY = [
+  ['Kobalt', '#3b7cff', '#1d3fd2', '#060d26'], ['Błękit', '#38b2ff', '#1667d6', '#05152a'],
+  ['Cyjan', '#22d8f0', '#0b86ad', '#03191f'], ['Mięta', '#3df0b8', '#0d9e78', '#03201a'],
+  ['Szmaragd', '#2bd46a', '#0f8640', '#03190c'], ['Limonka', '#a8ec3a', '#5f9e10', '#111d03'],
+  ['Złoto', '#ffd84a', '#c28a06', '#201603'], ['Bursztyn', '#ffb020', '#bd6205', '#1f1003'],
+  ['Pomarańcz', '#ff8a3a', '#c2410c', '#200b03'], ['Czerwień', '#ff4048', '#b0121e', '#1f0406'],
+  ['Róż', '#ff5fb4', '#b31a6e', '#1f0414'], ['Fiolet', '#b04aff', '#6a16c8', '#170726'],
+  ['Indygo', '#7c6bff', '#3b2bc4', '#0d0a26'], ['Grafit', '#a9b0bb', '#4b5260', '#0a0c10'],
+];
+const KOLORY = [['kGlebiaGora', 'Głębia 3D (góra)'], ['kGlebiaDol', 'Głębia 3D (dół)'], ['kObrys', 'Obrys zewnętrzny'], ['kWciecia', 'Wcięcia']];
+const SUW = {
+  tekst: [['skalaDol', 'Rozmiar dolnego napisu', 0.4, 1.6, 0.01, 'x']],
+  bryla: [['glebia', 'Głębia 3D', 0, 160, 1, ' px'], ['obrys', 'Obrys', 0, 90, 1, ' px'], ['persp', 'Perspektywa', 0, 100, 1, '%'],
+    ['cien', 'Ściemnienie głębi', 0, 100, 1, '%'], ['kontrast', 'Kontrast boków', 0, 200, 1, '%']],
+  litery: [['odstep', 'Odstęp liter', -60, 100, 1, ' px'], ['wiersze', 'Odstęp wierszy', -80, 160, 1, ' px'], ['wys', 'Wysokość', 0.7, 1.6, 0.01, 'x'],
+    ['rozrzut', 'Rozrzut liter', 0, 100, 1, '%'], ['obrot', 'Obrót', -20, 20, 0.5, '°']],
+  pasy: [['grad', 'Siła gradientu (auto)', 0, 200, 1, '%'], ['pasyIle', 'Liczba pasów', 2, 8, 1, ''], ['pasySila', 'Siła pasów', 0, 100, 1, '%']],
+  wciecia: [['wcGrub', 'Grubość', 0.5, 16, 0.5, ' px'], ['wcSila', 'Krycie', 0, 100, 1, '%'], ['wcZasieg', 'Zasięg wokół litery', 0, 100, 1, '%']],
+  tecza: [['teczaH', 'Tęcza: kolor startowy', 0, 360, 1, '°'], ['teczaS', 'Tęcza: nasycenie', 20, 100, 1, '%']],
+  nak: [['nakSila', 'Krycie', 0, 100, 1, '%']],
+};
+// szybkie kolory napisu (kółka pod czcionką)
+const PROBKI = ['#ffffff', '#f2f3f5', '#a9b0bb', '#ff4048', '#ff8a3a', '#ffb020', '#ffd84a', '#a8ec3a', '#2bd46a', '#3df0b8', '#22d8f0', '#3b7cff', '#7c6bff', '#b04aff', '#ff5fb4'];
+const D = { gora: 'AFTO', dol: 'WORKS', wielkie: true, font: 'Lilita One', uklad: 'pion', wyr: 'srodek', skalaDol: 1,
+  glebia: 68, obrys: 44, odstep: -4, wiersze: 18, wys: 1.14, persp: 55, rozrzut: 15, obrot: 0, seed: 7, pasy: true, wciecia: true,
+  cien: 55, kontrast: 100, rogi: 'okragle', swiatlo: 327, wcKat: 147, gradGora: null, gradDol: null, grad: 100, pasyIle: 3, pasyKat: 28, pasySila: 40, wcGrub: 3.5, wcSila: 95, wcZasieg: 20, kWciecia: '#ffffff',
+  kGora: '#3b7cff', kDol: '#f2f3f5', kGlebiaGora: '#1d3fd2', kGlebiaDol: '#868b94', kObrys: '#060d26',
+  fontDol: null, wyp0: 'kolor', wyp1: 'kolor', teczaH: 0, teczaS: 90, tex: 'brak', nak: 'brak', mies: 'source-over', nakKol: '#ffffff', nakSila: 70 };
+const S = { ...D };
+const KANCIASTE = ['Minercraftory', 'Press Start 2P', 'Black Ops One', 'Squada One'];
+try {
+  const z = JSON.parse(localStorage.getItem(KLUCZ) || '{}');
+  Object.assign(S, z);
+  // zapis sprzed trybów wypełnienia: własny gradient = tryb „Gradient”
+  if (!z.wyp0 && z.gradGora) S.wyp0 = 'gradient';
+  if (!z.wyp1 && z.gradDol) S.wyp1 = 'gradient';
+} catch (e) {}
+let pokazDol = !!S.dol; // druga linijka widoczna, gdy ma tekst albo ktoś kliknął plus
+const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
+
+const BUF = {}, FONT = {};
+for (const c of window.CZCIONKI || []) {
+  const b = atob(c.d), a = new Uint8Array(b.length);
+  for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i);
+  BUF[c.n] = a.buffer;
+  try { const f = new FontFace(c.n, a.slice()); document.fonts.add(f); f.load(); } catch (e) {}
+}
+if (!BUF[S.font]) S.font = D.font;
+if (S.fontDol && !BUF[S.fontDol]) S.fontDol = null;
+const font = n => FONT[n] || (FONT[n] = opentype.parse(BUF[n]));
+
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255);
+function hsl3([r, g, b]) {
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+  if (mx === mn) return [0, 0, l];
+  const d = mx - mn, s = l > 0.5 ? d / (2 - mx - mn) : d / (mx + mn);
+  const h = mx === r ? (g - b) / d + (g < b ? 6 : 0) : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+  return [h / 6, s, l];
+}
+function rgbZhsl(h, s, l) { const f = n => { const k = (n + h * 12) % 12, a = s * Math.min(l, 1 - l); return l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); }; return [f(0), f(8), f(4)]; }
+const doHex = c => '#' + c.map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+const hsl = (h, s, l) => `hsl(${(h * 360).toFixed(1)} ${(clamp(s, 0, 1) * 100).toFixed(1)}% ${(clamp(l, 0, 1) * 100).toFixed(1)}%)`;
+
+function splaszcz(cmds) {
+  const K = []; let c = null, x = 0, y = 0;
+  const zamknij = () => {
+    if (c) { const a = c[0], b = c[c.length - 1]; if (c.length > 1 && Math.hypot(a[0] - b[0], a[1] - b[1]) < 1e-6) c.pop(); if (c.length > 2) K.push(c); }
+    c = null;
+  };
+  for (const m of cmds) {
+    if (m.type === 'M') { zamknij(); c = [[m.x, m.y]]; }
+    else if (m.type === 'L') c.push([m.x, m.y]);
+    else if (m.type === 'Q') {
+      const n = clamp(Math.ceil((Math.hypot(m.x1 - x, m.y1 - y) + Math.hypot(m.x - m.x1, m.y - m.y1)) / TOL), 2, 24);
+      for (let i = 1; i <= n; i++) { const t = i / n, u = 1 - t; c.push([u * u * x + 2 * u * t * m.x1 + t * t * m.x, u * u * y + 2 * u * t * m.y1 + t * t * m.y]); }
+    } else if (m.type === 'C') {
+      const n = clamp(Math.ceil((Math.hypot(m.x1 - x, m.y1 - y) + Math.hypot(m.x2 - m.x1, m.y2 - m.y1) + Math.hypot(m.x - m.x2, m.y - m.y2)) / TOL), 2, 32);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n, u = 1 - t;
+        c.push([u * u * u * x + 3 * u * u * t * m.x1 + 3 * u * t * t * m.x2 + t * t * t * m.x, u * u * u * y + 3 * u * u * t * m.y1 + 3 * u * t * t * m.y2 + t * t * t * m.y]);
+      }
+    } else if (m.type === 'Z') zamknij();
+    if (m.type !== 'Z') { x = m.x; y = m.y; }
+  }
+  zamknij();
+  return K.map(k => k.filter((p, i) => !i || Math.hypot(p[0] - k[i - 1][0], p[1] - k[i - 1][1]) > 0.01)).filter(k => k.length > 2);
+}
+const pole = k => { let a = 0; for (let i = 0; i < k.length; i++) { const p = k[i], q = k[(i + 1) % k.length]; a += p[0] * q[1] - q[0] * p[1]; } return a; };
+function wewnatrz([x, y], k) {
+  let w = false;
+  for (let i = 0, j = k.length - 1; i < k.length; j = i++) {
+    const [xi, yi] = k[i], [xj, yj] = k[j];
+    if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) w = !w;
+  }
+  return w;
+}
+// kontury zewnętrzne zgodnie z ruchem wskazówek (na ekranie), dziury odwrotnie: normalna (dy,-dx) zawsze wychodzi z bryły
+const orientuj = K => K.map((k, i) => {
+  const dziura = K.filter((o, j) => j !== i && wewnatrz(k[0], o)).length % 2 === 1;
+  return (pole(k) > 0) === !dziura ? k : k.slice().reverse();
+});
+function ramka(pts) {
+  const r = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const [x, y] of pts) { if (x < r[0]) r[0] = x; if (y < r[1]) r[1] = y; if (x > r[2]) r[2] = x; if (y > r[3]) r[3] = y; }
+  return r;
+}
+const punkty = its => its.flatMap(it => it.kont.flat());
+const mapuj = (it, f) => { it.kont = it.kont.map(k => k.map(f)); };
+function rnd(i, j) {
+  let t = (S.seed * 374761393 + i * 668265263 + j * 2246822519) >>> 0;
+  t = Math.imul(t ^ (t >>> 13), 1274126177); t ^= t >>> 16;
+  return (t >>> 0) / 4294967296 * 2 - 1;
+}
+
+// czcionka bez Ą Ż Ś...: składamy literę z bazy i akcentu (z czcionki albo własnego kształtu)
+const AKCENT = { 0x301: 0xb4, 0x307: 0x2d9, 0x328: 0x2db };
+function znak(f, ch, x, size) {
+  const g = f.charToGlyph(ch), k = size / f.unitsPerEm, u = f.unitsPerEm;
+  if (g.index) return { g, kont: orientuj(splaszcz(g.getPath(x, 0, size).commands)) };
+  const [baza, ...znaki] = ch.normalize('NFD'), gb = f.charToGlyph(baza);
+  if (!gb.index || !znaki.length || znaki.some(z => !AKCENT[z.charCodeAt(0)])) return null;
+  const kont = orientuj(splaszcz(gb.getPath(x, 0, size).commands)), bb = gb.getBoundingBox(), cx = (bb.x1 + bb.x2) / 2;
+  const ekran = pts => orientuj([pts.map(([px, py]) => [x + px * k, -py * k])]);
+  const luk = (ox, oy, r, a0, a1) => Array.from({ length: 13 }, (_, i) => { const a = (a0 + (a1 - a0) * i / 12) * Math.PI / 180; return [ox + r * Math.cos(a), oy + r * Math.sin(a)]; });
+  for (const z of znaki) {
+    const ga = f.charToGlyph(String.fromCharCode(AKCENT[z.charCodeAt(0)])), gora = z.charCodeAt(0) !== 0x328;
+    if (ga.index) {
+      const ab = ga.getBoundingBox();
+      const sx = gora ? cx - (ab.x1 + ab.x2) / 2 : bb.x2 - ab.x2 - 0.03 * u;
+      const sy = gora ? Math.max(0, bb.y2 + 0.06 * u - ab.y1) : bb.y1 + 0.06 * u - ab.y2;
+      kont.push(...orientuj(splaszcz(ga.getPath(x + sx * k, -sy * k, size).commands)));
+      continue;
+    }
+    const y0 = bb.y2 + 0.07 * u, r = 0.085 * u, t = 0.055 * u;
+    if (z.charCodeAt(0) === 0x307) kont.push(...ekran(luk(cx, y0 + r, r, 0, 337.5)));
+    else if (z.charCodeAt(0) === 0x301) kont.push(...ekran([[cx - 0.08 * u, y0], [cx + 0.05 * u, y0], [cx + 0.17 * u, y0 + 0.2 * u], [cx + 0.02 * u, y0 + 0.2 * u]]));
+    else { const ox = bb.x2 - 0.13 * u, oy = bb.y1 - r + 0.04 * u; kont.push(...ekran([...luk(ox, oy, r + t / 2, 90, 320), ...luk(ox, oy, r - t / 2, 320, 90)])); }
+  }
+  return { g: gb, kont };
+}
+
+function litery(txt, f, size, grp, brak) {
+  const k = size / f.unitsPerEm, out = [];
+  let x = 0, prev = null;
+  for (const ch of txt) {
+    const gk = f.charToGlyph(ch).index ? f.charToGlyph(ch) : f.charToGlyph(ch.normalize('NFD')[0]);
+    if (prev) x += f.getKerningValue(prev, gk) * k;
+    if (/\s/.test(ch)) { x += gk.advanceWidth * k + S.odstep; prev = gk; continue; }
+    const z = znak(f, ch, x, size);
+    if (!z) { brak.add(ch); prev = null; continue; }
+    const kont = z.kont.map(c => c.map(([px, py]) => [px, py * S.wys]));
+    if (kont.length) out.push({ kont, grp });
+    x += z.g.advanceWidth * k + S.odstep;
+    prev = z.g;
+  }
+  return out;
+}
+
+// rozmiar tak, żeby wielkie litery każdej czcionki miały tę samą wysokość (CAP)
+function rozmiar(f) {
+  const o2 = f.tables.os2;
+  let cap = o2 && o2.sCapHeight > 0 ? o2.sCapHeight : f.charToGlyph('H').getBoundingBox().y2;
+  if (!(cap > 0)) cap = f.unitsPerEm * 0.7;
+  return CAP / (cap / f.unitsPerEm);
+}
+function geometria() {
+  const fg = font(S.font), fd = font(S.fontDol || S.font), brak = new Set();
+  const tekst = s => (S.wielkie ? s.toLocaleUpperCase('pl') : s).trim();
+  const g = litery(tekst(S.gora), fg, rozmiar(fg), 0, brak), d = litery(tekst(S.dol), fd, rozmiar(fd) * S.skalaDol, 1, brak);
+  let wiersze;
+  if (S.uklad === 'poz') {
+    if (g.length && d.length) {
+      const dx = ramka(punkty(g))[2] + CAP * 0.22 + S.wiersze - ramka(punkty(d))[0];
+      d.forEach(it => mapuj(it, ([x, y]) => [x + dx, y]));
+    }
+    wiersze = [[...g, ...d]];
+  } else if (S.uklad === 'kol') wiersze = [...g, ...d].map(it => [it]);
+  else wiersze = [g, d];
+  wiersze = wiersze.filter(w => w.length);
+  let i = 0;
+  for (const w of wiersze) for (const it of w) {
+    const r = ramka(it.kont.flat()), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2;
+    const a = rnd(i, 1) * S.rozrzut / 100 * 0.16, dy = rnd(i, 2) * S.rozrzut / 100 * 0.06 * CAP * S.wys, c = Math.cos(a), s = Math.sin(a);
+    mapuj(it, ([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c + dy]);
+    i++;
+  }
+  const ramy = wiersze.map(punkty).map(ramka), maxW = Math.max(0, ...ramy.map(r => r[2] - r[0]));
+  let y = 0;
+  wiersze.forEach((w, n) => {
+    const r = ramy[n];
+    if (n) y += ramy[n - 1][3] + S.glebia + S.wiersze - r[1];
+    const dx = S.wyr === 'lewo' ? -maxW / 2 - r[0] : S.wyr === 'prawo' ? maxW / 2 - r[2] : -(r[0] + r[2]) / 2, yy = y;
+    w.forEach(it => mapuj(it, ([x, y]) => [x + dx, y + yy]));
+  });
+  const items = wiersze.flat();
+  if (S.obrot && items.length) {
+    const r = ramka(punkty(items)), cx = (r[0] + r[2]) / 2, cy = (r[1] + r[3]) / 2, a = S.obrot * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    items.forEach(it => mapuj(it, ([x, y]) => [cx + (x - cx) * c - (y - cy) * s, cy + (x - cx) * s + (y - cy) * c]));
+  }
+  return { items, brak };
+}
+
+function sciezka(kont, t, P, p = new Path2D()) {
+  for (const k of kont) { k.forEach((q, i) => { const [x, y] = t ? P(q, t) : q; i ? p.lineTo(x, y) : p.moveTo(x, y); }); p.closePath(); }
+  return p;
+}
+
+// krawędź schowana w innym konturze tej samej litery (np. ogonek na nóżce A) nie dostaje ścianki ani białej linii
+const TEST = document.createElement('canvas').getContext('2d');
+function scena() {
+  const { items, brak } = geometria();
+  if (!items.length) return { items, brak };
+  const B = ramka(punkty(items)), C = [(B[0] + B[2]) / 2, (B[1] + B[3]) / 2], M = Math.max(B[2] - B[0], B[3] - B[1]);
+  const L = M * (0.45 + 4 * (1 - S.persp / 100) ** 2), VP = [C[0], C[1] + L], DK = S.glebia / L;
+  const P = (p, t) => [p[0] + (VP[0] - p[0]) * t * DK, p[1] + (VP[1] - p[1]) * t * DK];
+  const R = B.slice(), sw = S.swiatlo * Math.PI / 180, LX = Math.sin(sw), LY = -Math.cos(sw), prog = 0.55 - 2 * S.wcZasieg / 100, wk = S.wcKat * Math.PI / 180, WX = Math.sin(wk), WY = -Math.cos(wk);
+  for (const it of items) {
+    it.sciezka = sciezka(it.kont, 0);
+    it.kr = [];
+    for (const k of it.kont) for (let i = 0; i < k.length; i++) {
+      const a = k[i], b = k[(i + 1) % k.length], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1, nx = dy / l, ny = -dx / l;
+      const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, wew = TEST.isPointInPath(it.sciezka, mx + nx * 1.5, my + ny * 1.5);
+      it.kr.push({ a, b, grp: it.grp, wew,
+        widoczna: !wew && nx * (VP[0] - mx) + ny * (VP[1] - my) > 0,
+        lvl: Math.round(clamp(0.5 + 0.5 * (nx * LX + ny * LY), 0, 1) * 63),
+        rim: clamp((nx * WX + ny * WY - prog) / 0.5, 0, 1) });
+      const q = P(a, 1);
+      R[0] = Math.min(R[0], q[0]); R[1] = Math.min(R[1], q[1]); R[2] = Math.max(R[2], q[0]); R[3] = Math.max(R[3], q[1]);
+    }
+  }
+  const o = S.obrys + 4;
+  return { items, brak, P, R: [R[0] - o, R[1] - o, R[2] + o, R[3] + o] };
+}
+
+// punkty gradientu: własne z edytora albo wyliczone z koloru motywu
+function stopy(grp) {
+  const wl = grp ? S.gradDol : S.gradGora;
+  if (S['wyp' + grp] === 'gradient' && Array.isArray(wl) && wl.length >= 2) return wl;
+  return stopyAuto(grp ? S.kDol : S.kGora);
+}
+function stopyAuto(kol) {
+  const [h, s, l] = hsl3(hex(kol)), G = S.grad / 100, lo = l * (1 - 0.32 * G), hi = l + (1 - l) * 0.28 * G;
+  return [0, 0.5, 1].map(u => [u, doHex(rgbZhsl(h, clamp(s * (1 + (u - 0.45) * 0.11 * G), 0, 1), clamp(lo + (hi - lo) * u, 0, 1)))]);
+}
+// tęcza: każda litera ma swój odcień (od czerwieni do fioletu, start przesuwa suwak)
+const teczaKolor = (j, n) => doHex(rgbZhsl((S.teczaH / 360 + (n > 1 ? j / (n - 1) : 0) * 0.82) % 1, S.teczaS / 100, 0.6));
+function kolorW(st, u) {
+  const s = st.slice().sort((a, b) => a[0] - b[0]);
+  if (u <= s[0][0]) return hex(s[0][1]);
+  for (let i = 1; i < s.length; i++) if (u <= s[i][0]) {
+    const [p0, c0] = s[i - 1], [p1, c1] = s[i], t = p1 > p0 ? (u - p0) / (p1 - p0) : 1, A = hex(c0), B = hex(c1);
+    return A.map((v, j) => v + (B[j] - v) * t);
+  }
+  return hex(s[s.length - 1][1]);
+}
+function gradient(c, st, B) {
+  const ka = S.pasyKat * Math.PI / 180, n = [Math.sin(ka), -Math.cos(ka)], cx = (B[0] + B[2]) / 2, cy = (B[1] + B[3]) / 2;
+  let mn = Infinity, mx = -Infinity;
+  for (const [x, y] of [[B[0], B[1]], [B[2], B[1]], [B[0], B[3]], [B[2], B[3]]]) { const u = (x - cx) * n[0] + (y - cy) * n[1]; mn = Math.min(mn, u); mx = Math.max(mx, u); }
+  const g = c.createLinearGradient(cx + n[0] * mn, cy + n[1] * mn, cx + n[0] * mx, cy + n[1] * mx);
+  const N = S.pasy ? S.pasyIle : 1, sp = S.pasySila / 100 * 0.4;
+  for (let i = 0; i < N; i++) {
+    const a = i / N, b = (i + 1) / N, m = N > 1 ? 1 + sp * (i / (N - 1) - 0.5) : 1;
+    for (const u of [a, ...st.map(x => x[0]).filter(p => p > a && p < b).sort((x, y) => x - y), b]) {
+      const [h, s, l] = hsl3(kolorW(st, u));
+      g.addColorStop(u, hsl(h, s, l * m));
+    }
+  }
+  return g;
+}
+
+// tekstura i nakładka (zakładka „Tekstury”): rysowane na osobnym płótnie przyciętym do liter i kładzione na warstwę napisu,
+// więc w PSD są częścią tej warstwy. Jednostki świata: CAP = 300 to wysokość wielkiej litery.
+const TEKSTURY = [['brak', 'Gładka'], ['faza', 'Faza'], ['metal', 'Metal'], ['neon', 'Neon'], ['kamien', 'Kamień'], ['cegly', 'Cegły'],
+  ['paski', 'Paski'], ['kratka', 'Kratka'], ['babelki', 'Bąbelki'], ['trawa', 'Trawa'], ['snieg', 'Śnieg'], ['ogien', 'Ogień']];
+const NAKLADKI = [['brak', 'Brak'], ['polysk', 'Połysk'], ['blysk', 'Błysk'], ['szklo', 'Szkło'], ['obrys', 'Obrys'], ['wytl', 'Wytłoczenie'],
+  ['gora', 'Blask góra'], ['dol', 'Blask dół'], ['boki', 'Blask boki'], ['miekkie', 'Miękkie brzegi'], ['kafelki', 'Kafelki'], ['zanik', 'Zanik w dół']];
+if (!TEKSTURY.some(([v]) => v === S.tex)) S.tex = 'brak';
+if (!NAKLADKI.some(([v]) => v === S.nak)) S.nak = 'brak';
+const PLOTNA = [document.createElement('canvas'), document.createElement('canvas')];
+function plotno(c, i) {
+  const o = PLOTNA[i], x = o.getContext('2d');
+  if (o.width !== c.canvas.width || o.height !== c.canvas.height) { o.width = c.canvas.width; o.height = c.canvas.height; }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, o.width, o.height); x.setTransform(c.getTransform());
+  return x;
+}
+const wyczysc = x => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.restore(); };
+const naloz = (z, x, tryb = 'source-over', a = 1) => { z.save(); z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = tryb; z.globalAlpha = a; z.drawImage(x.canvas, 0, 0); z.restore(); };
+const rgba = (h, a) => `rgba(${hex(h).map(v => Math.round(v * 255)).join(',')},${a})`;
+const los = (i, j) => (rnd(i, j) + 1) / 2;
+function wykoncz(c, its, tex = S.tex, nak = S.nak) {
+  if (tex === 'brak' && nak === 'brak') return;
+  const L = new Path2D(), B = ramka(punkty(its)), H = B[3] - B[1], o = plotno(c, 0), t = plotno(c, 1), K = S.nakKol;
+  its.forEach(it => L.addPath(it.sciezka));
+  const przes = (dx, dy) => { const p = new Path2D(); its.forEach(it => sciezka(it.kont.map(k => k.map(([x, y]) => [x + dx, y + dy])), 0, null, p)); return p; };
+  // pas przy krawędzi: litera bez litery przesuniętej o (dx, dy); (0, h) daje pas na każdej górnej powierzchni
+  const pas = (dx, dy, kol, ogr) => {
+    wyczysc(t); t.save(); if (ogr) t.clip(ogr);
+    t.fillStyle = kol; t.fill(L); t.globalCompositeOperation = 'destination-out'; t.fill(przes(dx, dy)); t.restore();
+    naloz(o, t);
+  };
+  const siatka = (s, f) => { for (let j = Math.floor(B[1] / s); j * s < B[3]; j++) for (let i = Math.floor(B[0] / s); i * s < B[2]; i++) f(i * s, j * s, i, j); };
+  const ukos = (x, w, dx, p, y0 = B[3], y1 = B[1]) => { p.moveTo(x, y0); p.lineTo(x + w, y0); p.lineTo(x + w + dx, y1); p.lineTo(x + dx, y1); p.closePath(); };
+  // trawa i śnieg: czapa na górnych powierzchniach, w losowych pionowych pasach dłuższa (kępki, sople), z plamkami
+  const czapa = (h, kol, jasny, plamy, sz) => {
+    pas(0, h, kol);
+    for (let b = 1; b <= 3; b++) {
+      const p = new Path2D(); let n = 0;
+      for (let x = B[0], i = 0; x < B[2]; x += sz, i++) if (los(i, 7000 + b) < 0.22) { p.rect(x, B[1] - H, sz * (0.55 + 0.45 * los(i, 7100 + b)), 3 * H); n++; }
+      if (n) pas(0, h * (1 + b * 0.6), kol, p);
+    }
+    const p = new Path2D(); siatka(10, (x, y, i, j) => { if (los(i, j + 7300) < 0.3) p.rect(x, y, 10, 10); });
+    o.save(); o.globalCompositeOperation = 'source-atop'; o.fillStyle = plamy; o.fill(p); o.restore();
+    pas(0, 7, jasny);
+  };
+  const TEX = {
+    faza: () => { pas(14, 14, 'rgba(255,255,255,.5)'); pas(-14, -14, 'rgba(0,0,0,.35)'); },
+    metal: () => {
+      for (const it of its) {
+        const r = ramka(it.kont.flat()), g = o.createLinearGradient(0, r[1], 0, r[3]);
+        [[0, 'rgba(255,255,255,.55)'], [0.38, 'rgba(255,255,255,0)'], [0.5, 'rgba(0,0,0,.3)'], [0.56, 'rgba(255,255,255,.4)'], [0.76, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.28)']].forEach(([q, k]) => g.addColorStop(q, k));
+        o.fillStyle = g; o.fill(it.sciezka);
+      }
+      pas(8, 8, 'rgba(255,255,255,.55)'); pas(-8, -8, 'rgba(0,0,0,.3)');
+    },
+    neon: () => {
+      // ciemny środek, kolor litery zostaje tylko przy brzegu (jak świecąca rurka)
+      wyczysc(t); t.save(); t.fillStyle = 'rgba(8,5,16,.8)'; t.fill(L); t.globalCompositeOperation = 'destination-out'; t.lineJoin = 'round';
+      t.globalAlpha = 0.5; t.lineWidth = 48; t.stroke(L); t.globalAlpha = 1; t.lineWidth = 26; t.stroke(L); t.restore(); naloz(o, t);
+      o.lineWidth = 6; o.strokeStyle = 'rgba(255,255,255,.6)'; o.stroke(L);
+    },
+    kamien: () => {
+      const ci = new Path2D(), ja = new Path2D();
+      siatka(12, (x, y, i, j) => { const r = los(i, j + 5000); if (r < 0.2) ci.rect(x, y, 12, 12); else if (r > 0.86) ja.rect(x, y, 12, 12); });
+      o.fillStyle = 'rgba(0,0,0,.24)'; o.fill(ci); o.fillStyle = 'rgba(255,255,255,.2)'; o.fill(ja);
+      pas(0, 8, 'rgba(255,255,255,.3)'); pas(0, -8, 'rgba(0,0,0,.25)');
+    },
+    cegly: () => {
+      const bh = 40, bw = 84, f = new Path2D(), l = new Path2D();
+      for (let j = Math.floor(B[1] / bh); j * bh < B[3]; j++) {
+        const y = j * bh;
+        f.rect(B[0] - bw, y - 3, B[2] - B[0] + 2 * bw, 6); l.rect(B[0] - bw, y + 3, B[2] - B[0] + 2 * bw, 5);
+        for (let x = Math.floor(B[0] / bw) * bw - (j & 1) * bw / 2; x < B[2] + bw; x += bw) f.rect(x - 3, y, 6, bh);
+      }
+      o.fillStyle = 'rgba(0,0,0,.34)'; o.fill(f); o.fillStyle = 'rgba(255,255,255,.16)'; o.fill(l);
+    },
+    paski: () => { const p = new Path2D(); for (let x = B[0] - H; x < B[2]; x += 60) ukos(x, 28, H, p); o.fillStyle = 'rgba(255,255,255,.18)'; o.fill(p); },
+    kratka: () => { const p = new Path2D(); siatka(34, (x, y, i, j) => { if ((i + j) & 1) p.rect(x, y, 34, 34); }); o.fillStyle = 'rgba(0,0,0,.17)'; o.fill(p); },
+    babelki: () => {
+      const p = new Path2D(), bl = new Path2D(), s = 46, g = o.createLinearGradient(0, B[1], 0, B[3]);
+      siatka(s, (x, y, i, j) => {
+        if (los(i, j + 9000) < 0.45) return;
+        const r = 5 + 10 * los(i, j + 9300), cx = x + s * (0.2 + 0.6 * los(i, j + 9100)), cy = y + s * (0.2 + 0.6 * los(i, j + 9200)), hx = cx - r * 0.35, hy = cy - r * 0.35;
+        p.moveTo(cx + r, cy); p.arc(cx, cy, r, 0, Math.PI * 2); bl.moveTo(hx + r * 0.3, hy); bl.arc(hx, hy, r * 0.3, 0, Math.PI * 2);
+      });
+      g.addColorStop(0, 'rgba(0,0,30,0)'); g.addColorStop(1, 'rgba(0,0,30,.2)'); o.fillStyle = g; o.fill(L);
+      o.fillStyle = 'rgba(255,255,255,.2)'; o.fill(p); o.lineWidth = 2.5; o.strokeStyle = 'rgba(255,255,255,.5)'; o.stroke(p); o.fillStyle = 'rgba(255,255,255,.8)'; o.fill(bl);
+    },
+    trawa: () => czapa(38, '#5cb83a', '#a3ea6a', 'rgba(25,80,15,.5)', 16),
+    snieg: () => czapa(30, '#eef6ff', '#ffffff', 'rgba(140,180,225,.4)', 12),
+    // ogień: płomienie od dołu każdej litery, przyciemniony szczyt
+    ogien: () => its.forEach((it, j) => {
+      const r = ramka(it.kont.flat()), h = r[3] - r[1], d = o.createLinearGradient(0, r[1], 0, r[1] + h * 0.65);
+      d.addColorStop(0, 'rgba(30,8,0,.6)'); d.addColorStop(1, 'rgba(30,8,0,0)'); o.fillStyle = d; o.fill(it.sciezka);
+      for (const [m, w] of [[1, 0], [0.55, 1]]) {
+        const p = new Path2D(); p.moveTo(r[0] - 20, r[3] + 20);
+        for (let x = r[0] - 20, i = 0; x <= r[2] + 34; x += 17, i++) p.lineTo(x, r[3] - h * m * (0.28 + 0.5 * los(j * 64 + i, 8000 + w) * (i & 1 ? 1 : 0.45)));
+        p.lineTo(r[2] + 34, r[3] + 20); p.closePath();
+        if (w) o.fillStyle = 'rgba(255,236,150,.75)';
+        else { const g = o.createLinearGradient(0, r[3], 0, r[3] - h * 0.8); [[0, '#fff1a0'], [0.25, '#ffd23a'], [0.55, '#ff8a1c'], [0.85, '#e0401a'], [1, '#b02a12']].forEach(([q, k]) => g.addColorStop(q, k)); o.fillStyle = g; }
+        o.fill(p);
+      }
+    }),
+  };
+  // nakładka: rysowana kolorem nakładki (ciemne części czarnym), potem kładziona wybranym sposobem mieszania i kryciem
+  const NAK = {
+    polysk: () => {
+      const g = o.createLinearGradient(0, B[1], 0, B[1] + H * 0.5); g.addColorStop(0, rgba(K, 1)); g.addColorStop(1, rgba(K, 0.3));
+      o.fillStyle = g; o.beginPath(); o.ellipse((B[0] + B[2]) / 2, B[1] - H * 0.6, (B[2] - B[0]) * 0.8, H * 1.08, 0, 0, Math.PI * 2); o.fill();
+    },
+    blysk: () => { const p = new Path2D(), dx = H * 0.55; for (let x = B[0] - dx; x < B[2]; x += 170) { ukos(x, 24, dx, p); ukos(x + 36, 9, dx, p); } o.fillStyle = K; o.fill(p); },
+    szklo: () => {
+      o.fillStyle = rgba(K, 0.16); o.fill(L); o.lineWidth = 9; o.strokeStyle = rgba(K, 0.75); o.stroke(L);
+      const p = new Path2D();
+      for (const it of its) { const r = ramka(it.kont.flat()), h = r[3] - r[1], x = r[0] + (r[2] - r[0]) * 0.12; ukos(x, 18, h * 0.5, p, r[3], r[1]); ukos(x + 30, 7, h * 0.5, p, r[3], r[1]); }
+      o.fillStyle = rgba(K, 0.9); o.fill(p);
+    },
+    obrys: () => { o.lineWidth = 16; o.lineJoin = 'round'; o.strokeStyle = K; o.stroke(L); },
+    wytl: () => { pas(10, 10, K); pas(-10, -10, '#000'); },
+    gora: () => pas(0, 12, K),
+    dol: () => pas(0, -12, K),
+    boki: () => { pas(12, 0, K); pas(-12, 0, K); },
+    miekkie: () => { o.lineJoin = 'round'; o.strokeStyle = K; for (const [w, a] of [[64, 0.22], [38, 0.38], [16, 0.7]]) { o.globalAlpha = a; o.lineWidth = w; o.stroke(L); } o.globalAlpha = 1; },
+    kafelki: () => {
+      const p = new Path2D();
+      for (let x = Math.floor(B[0] / 40) * 40; x < B[2]; x += 40) p.rect(x - 2, B[1], 4, H);
+      for (let y = Math.floor(B[1] / 40) * 40; y < B[3]; y += 40) p.rect(B[0], y - 2, B[2] - B[0], 4);
+      o.fillStyle = K; o.fill(p);
+    },
+    zanik: () => { const g = o.createLinearGradient(0, B[1], 0, B[3]); g.addColorStop(0, rgba(K, 1)); g.addColorStop(1, rgba(K, 0)); o.fillStyle = g; o.fill(L); },
+  };
+  o.save(); o.clip(L);
+  if (tex !== 'brak') { TEX[tex](); naloz(c, o); wyczysc(o); }
+  if (nak !== 'brak') { NAK[nak](); naloz(c, o, S.mies, S.nakSila / 100); }
+  o.restore();
+}
+
+function rysuj(sc, warstwa) {
+  const { items, P } = sc;
+  if (S.obrys > 0) {
+    const c = warstwa('Obrys'), ostre = S.rogi === 'ostre';
+    // ostre rogi: plasterki co ok. 1 px, inaczej boki głębi wychodzą schodkami
+    const n = ostre ? clamp(Math.ceil(S.glebia * c.getTransform().a), 1, 400) : Math.max(1, Math.ceil(S.glebia / Math.max(1.5, S.obrys * 0.1)));
+    c.lineJoin = ostre ? 'miter' : 'round'; c.miterLimit = 4; c.lineWidth = S.obrys * 2; c.fillStyle = c.strokeStyle = S.kObrys;
+    for (let i = 0; i <= n; i++) { const p = new Path2D(); items.forEach(it => sciezka(it.kont, i / n, P, p)); c.fill(p); c.stroke(p); }
+  }
+  if (S.glebia > 0) {
+    const c = warstwa('Głębia 3D'), k = c.getTransform().a, N = clamp(Math.ceil(S.glebia * k / 1.6), 1, 200);
+    const HG = [hsl3(hex(S.kGlebiaGora)), hsl3(hex(S.kGlebiaDol))], ex = 0.7 / k, et = 0.9 / k / S.glebia;
+    // tęcza: głębia każdej litery w ciemniejszym odcieniu jej koloru
+    const ile = [0, 1].map(g => items.filter(it => it.grp === g).length), nr = [0, 0];
+    const pal = items.map(it => {
+      const j = nr[it.grp]++;
+      if (S['wyp' + it.grp] !== 'tecza') return it.grp;
+      const [h, s, l] = hsl3(hex(teczaKolor(j, ile[it.grp])));
+      return HG.push([h, s, l * 0.55]) - 1;
+    });
+    // kwadraty ścianek lekko na siebie zachodzą (wzdłuż krawędzi i w głąb), więc nie widać szwów między nimi
+    const vis = items.flatMap((it, n) => it.kr.filter(e => e.widoczna).map(e => {
+      const dx = e.b[0] - e.a[0], dy = e.b[1] - e.a[1], l = Math.hypot(dx, dy) || 1;
+      return { key: pal[n] * 64 + e.lvl, a: [e.a[0] - dx / l * ex, e.a[1] - dy / l * ex], b: [e.b[0] + dx / l * ex, e.b[1] + dy / l * ex] };
+    }));
+    for (let z = N - 1; z >= 0; z--) {
+      const t0 = z / N, t1 = Math.min(1, (z + 1) / N + et), tm = (z + 0.5) / N, kub = new Map();
+      for (const e of vis) {
+        let p = kub.get(e.key);
+        if (!p) kub.set(e.key, p = new Path2D());
+        const a0 = P(e.a, t0), b0 = P(e.b, t0), b1 = P(e.b, t1), a1 = P(e.a, t1);
+        p.moveTo(a0[0], a0[1]); p.lineTo(b0[0], b0[1]); p.lineTo(b1[0], b1[1]); p.lineTo(a1[0], a1[1]); p.closePath();
+      }
+      for (const [key, p] of kub) {
+        const [h, s, l] = HG[key >> 6];
+        c.fillStyle = hsl(h, s, l * (1 + (0.6 * (key & 63) / 63 - 0.38) * S.kontrast / 100) * (1 - S.cien / 100 * tm));
+        c.fill(p);
+      }
+    }
+  }
+  for (const grp of [0, 1]) {
+    const its = items.filter(it => it.grp === grp);
+    if (!its.length) continue;
+    let c = warstwa(grp ? 'Napis dolny' : 'Napis górny');
+    if (S['wyp' + grp] === 'tecza') its.forEach((it, j) => { c.fillStyle = gradient(c, stopyAuto(teczaKolor(j, its.length)), ramka(it.kont.flat())); c.fill(it.sciezka); });
+    else { c.fillStyle = gradient(c, stopy(grp), ramka(punkty(its))); its.forEach(it => c.fill(it.sciezka)); }
+    wykoncz(c, its);
+    if (!S.wciecia) continue;
+    c = warstwa(grp ? 'Wcięcia dolne' : 'Wcięcia górne');
+    c.lineWidth = S.wcGrub * 2; c.lineCap = S.rogi === 'ostre' ? 'square' : 'round'; c.lineJoin = S.rogi === 'ostre' ? 'miter' : 'round'; c.strokeStyle = S.kWciecia;
+    for (const it of its) {
+      c.save(); c.clip(it.sciezka);
+      const kub = [];
+      for (const e of it.kr) if (e.rim > 0.04 && !e.wew) { const q = Math.ceil(e.rim * 12); (kub[q] ||= new Path2D()).moveTo(e.a[0], e.a[1]); kub[q].lineTo(e.b[0], e.b[1]); }
+      kub.forEach((p, q) => { if (p) { c.globalAlpha = q / 12 * S.wcSila / 100; c.stroke(p); } });
+      c.restore();
+    }
+  }
+}
+
+const cv = $('#podglad'), ctx = cv.getContext('2d');
+let plan = 0;
+const odswiez = () => { if (!plan) plan = requestAnimationFrame(() => { plan = 0; podglad(); }); };
+function podglad() {
+  const r = cv.getBoundingClientRect(), dpr = Math.min(2, devicePixelRatio || 1), W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, W, H);
+  const sc = scena();
+  $('#info').textContent = sc.brak.size ? 'Ta czcionka nie ma znaków: ' + [...sc.brak].join(' ') : '';
+  const wy = sc.items.length ? wymiary(sc.R) : null;
+  if (document.activeElement !== $('#ew')) $('#ew').value = wy ? wy.W : '';
+  $('#eh').textContent = wy ? wy.H : '–';
+  if (!sc.items.length || !W || !H) return;
+  const [x0, y0, x1, y1] = sc.R, k = Math.min(W * 0.86 / (x1 - x0), H * 0.82 / (y1 - y0)), ox = W / 2 - (x0 + x1) / 2 * k, oy = H / 2 - (y0 + y1) / 2 * k;
+  ctx.save();
+  rysuj(sc, () => { ctx.restore(); ctx.save(); ctx.setTransform(k, 0, 0, k, ox, oy); return ctx; });
+  ctx.restore();
+}
+
+let szer = 0; // szerokość pliku wpisana przez osobę; 0 = automatyczna
+function wymiary([x0, y0, x1, y1]) {
+  const pad = 0.04 * Math.max(x1 - x0, y1 - y0), bw = x1 - x0 + 2 * pad, bh = y1 - y0 + 2 * pad;
+  const k = Math.min(szer ? szer / bw : 2, 8000 / bw, 8000 / bh);
+  return { k, pad, W: Math.ceil(bw * k), H: Math.ceil(bh * k) };
+}
+function eksport(osobno) {
+  const sc = scena();
+  if (!sc.items.length) return null;
+  const [x0, y0] = sc.R, { k, pad, W, H } = wymiary(sc.R), ox = (pad - x0) * k, oy = (pad - y0) * k;
+  const nowy = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
+  const wyn = nowy(), w = wyn.getContext('2d'), lista = [];
+  w.save();
+  rysuj(sc, nazwa => {
+    if (!osobno) { w.restore(); w.save(); w.setTransform(k, 0, 0, k, ox, oy); return w; }
+    const c = nowy(), x = c.getContext('2d');
+    x.setTransform(k, 0, 0, k, ox, oy);
+    lista.push({ nazwa, c });
+    return x;
+  });
+  w.restore();
+  PLOTNA.forEach(p => { p.width = p.height = 0; }); // po dużym pliku pomocnicze płótna nie trzymają pamięci
+  lista.forEach(l => w.drawImage(l.c, 0, 0));
+  return { W, H, wyn, lista };
+}
+const nazwaPliku = () => ([S.gora, S.dol].map(s => s.trim()).filter(Boolean).join(' ') || 'logo').replace(/[^\p{L}\p{N}]+/gu, '_');
+function pobierz(blob, nazwa) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nazwa;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+async function zapiszPlik(b, typ) {
+  const tekst = b.textContent;
+  b.disabled = true; b.textContent = 'Zapisuję…';
+  await new Promise(r => setTimeout(r, 40));
+  try {
+    const e = eksport(typ === 'psd');
+    if (!e) { b.textContent = 'Brak napisu'; await new Promise(r => setTimeout(r, 1200)); return; }
+    if (typ === 'png') pobierz(await new Promise(r => e.wyn.toBlob(r, 'image/png')), nazwaPliku() + '.png');
+    else {
+      const px = c => c.getContext('2d').getImageData(0, 0, e.W, e.H).data;
+      pobierz(new Blob([zapiszPSD(e.W, e.H, e.lista.map(l => ({ nazwa: l.nazwa, dane: px(l.c) })), px(e.wyn))], { type: 'image/vnd.adobe.photoshop' }), nazwaPliku() + '.psd');
+    }
+  } catch (err) {
+    console.error(err); b.textContent = 'Błąd zapisu'; await new Promise(r => setTimeout(r, 1500));
+  } finally { b.disabled = false; b.textContent = tekst; }
+}
+window.generatorLogo = { eksport, S };
+$('#ew').addEventListener('input', e => { const v = Math.round(+e.target.value); szer = v >= 16 ? Math.min(8000, v) : 0; odswiez(); });
+$('#ew').addEventListener('blur', odswiez);
+
+for (const [gdzie, lista] of Object.entries(SUW))
+  $('#suwaki-' + gdzie).innerHTML = lista.map(([id, n, a, b, st]) => `<div class="suw"><div class="g"><label for="s-${id}">${n}</label><b id="w-${id}"></b></div><input type="range" id="s-${id}" min="${a}" max="${b}" step="${st}"></div>`).join('');
+[0, 1].forEach(g => $('#grad-' + g).innerHTML = `<div class="karta grad" data-g="${g}">
+  <div class="g-tyt"><span>Gradient</span><button class="mini" data-ga="auto" title="Gradient wyliczony z koloru">Auto</button></div>
+  <div class="pasek"><div class="tlo"></div><div class="znaczniki"></div></div>
+  <div class="g-dol"><button class="mini zn-minus" data-ga="minus" aria-label="Usuń punkt">−</button><label class="kst" title="Kolor punktu"><input type="color" id="g-kol-${g}" aria-label="Kolor punktu"></label><span class="poz"></span><button class="mini zn-plus" data-ga="plus" aria-label="Dodaj punkt">+</button></div>
+</div>`);
+document.querySelectorAll('.probki').forEach(el => {
+  const k = +el.dataset.g ? 'kDol' : 'kGora';
+  el.innerHTML = PROBKI.map(c => `<button class="probka" data-pk="${c}" style="--c:${c}" aria-label="Kolor ${c}"></button>`).join('') +
+    '';
+});
+$('#kolory').innerHTML = KOLORY.map(([id, n]) => `<label class="kol"><span>${n}</span><span class="k"><input type="color" id="c-${id}" aria-label="${n}"></span></label>`).join('');
+$('#tekstury').innerHTML = TEKSTURY.map(([v, n]) => `<button type="button" class="kafel" data-tx="${v}"><canvas width="200" height="90"></canvas><span>${n}</span></button>`).join('');
+$('#nakladki').innerHTML = NAKLADKI.map(([v, n]) => `<button type="button" class="kafel" data-nk="${v}"><canvas width="200" height="90"></canvas><span>${n}</span></button>`).join('');
+// podgląd kafelka: „ABC” czcionką i kolorem górnego napisu, z obrysem i płaską głębią; liczony od nowa tylko, gdy zmieni się to, co na nim widać
+const kluczK = ['', ''];
+function kafel(cv, its, tex, nak) {
+  const c = cv.getContext('2d'), B = ramka(punkty(its)), g = 22, ob = 14, W = cv.width, H = cv.height;
+  const k = Math.min(W * 0.9 / (B[2] - B[0] + 2 * ob), H * 0.86 / (B[3] - B[1] + g + 2 * ob));
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+  c.setTransform(k, 0, 0, k, W / 2 - (B[0] + B[2]) / 2 * k, H / 2 - (B[1] + B[3] + g) / 2 * k);
+  const dol = new Path2D(); its.forEach(it => sciezka(it.kont.map(q => q.map(([x, y]) => [x, y + g])), 0, null, dol));
+  c.lineJoin = 'round'; c.lineWidth = ob * 2; c.strokeStyle = S.kObrys; c.stroke(dol); its.forEach(it => c.stroke(it.sciezka));
+  c.fillStyle = S.kGlebiaGora; c.fill(dol);
+  if (S.wyp0 === 'tecza') its.forEach((it, j) => { c.fillStyle = gradient(c, stopyAuto(teczaKolor(j, its.length)), ramka(it.kont.flat())); c.fill(it.sciezka); });
+  else { c.fillStyle = gradient(c, stopy(0), B); its.forEach(it => c.fill(it.sciezka)); }
+  wykoncz(c, its, tex, nak);
+}
+function kafle() {
+  if (!$('#z-tekstury').classList.contains('on')) return;
+  const baza = JSON.stringify([S.font, S.kGora, S.kGlebiaGora, S.kObrys, S.wyp0, S.gradGora, S.grad, S.pasy, S.pasyIle, S.pasySila, S.pasyKat, S.teczaH, S.teczaS, S.wys, S.odstep, S.seed]);
+  const klucze = [baza, baza + JSON.stringify([S.tex, S.mies, S.nakKol, S.nakSila])];
+  let its = null;
+  ['#tekstury', '#nakladki'].forEach((id, n) => {
+    if (kluczK[n] === klucze[n]) return;
+    kluczK[n] = klucze[n];
+    if (!its) { const f = font(S.font); its = litery('ABC', f, rozmiar(f), 0, new Set()); its.forEach(it => { it.sciezka = sciezka(it.kont, 0); }); }
+    $(id).querySelectorAll('.kafel').forEach(b => kafel(b.querySelector('canvas'), its, n ? S.tex : b.dataset.tx, n ? b.dataset.nk : 'brak'));
+  });
+}
+$('#motywy').innerHTML = MOTYWY.map((m, i) => `<button class="motyw" data-m="${i}" style="--a:${m[1]};--b:${m[2]}">${m[0]}<i></i></button>`).join('');
+// lista czcionek: każda nazwa pisana swoją czcionką; dolny napis może brać czcionkę z górnego
+document.querySelectorAll('.wybor').forEach(w => {
+  w.querySelector('.lista').innerHTML = (w.dataset.fk === 'fontDol' ? '<button type="button" role="option" data-fv="">Jak górny<small>ta sama czcionka</small></button>' : '') +
+    Object.keys(BUF).map(n => `<button type="button" role="option" data-fv="${n}" style="font-family:'${n}'">${n}</button>`).join('');
+});
+
+function ui() {
+  for (const l of Object.values(SUW)) for (const [id, , a, b, st, j] of l) {
+    const el = $('#s-' + id);
+    el.value = S[id]; el.style.setProperty('--p', (S[id] - a) / (b - a) * 100 + '%');
+    $('#w-' + id).textContent = (st < 0.1 ? (+S[id]).toFixed(2) : +S[id]) + j;
+  }
+  $('label[for=s-wiersze]').textContent = S.uklad === 'poz' ? 'Odstęp słów' : 'Odstęp wierszy';
+  for (const id of ['gora', 'dol']) if (document.activeElement !== $('#' + id)) $('#' + id).value = S[id];
+  document.querySelectorAll('.seg').forEach(s => s.querySelectorAll('button').forEach(b => b.classList.toggle('on', S[s.dataset.k] === b.dataset.v)));
+  document.querySelectorAll('[data-t]').forEach(b => { b.classList.toggle('on', !!S[b.dataset.t]); b.setAttribute('aria-pressed', !!S[b.dataset.t]); });
+  for (const [id] of KOLORY) { const e = $('#c-' + id); e.value = S[id]; e.parentElement.style.setProperty('--c', S[id]); }
+  document.querySelectorAll('.motyw').forEach(b => { const m = MOTYWY[b.dataset.m]; b.classList.toggle('on', S.kGora === m[1] && S.kGlebiaGora === m[2] && S.kObrys === m[3]); });
+  document.querySelectorAll('.linia').forEach(l => { l.dataset.w = S['wyp' + l.dataset.g]; });
+  $('#tecza-box').hidden = S.wyp0 !== 'tecza' && S.wyp1 !== 'tecza';
+  document.querySelectorAll('.probki').forEach(el => {
+    const k = +el.dataset.g ? 'kDol' : 'kGora', v = S[k].toLowerCase();
+    el.querySelectorAll('[data-pk]').forEach(b => b.classList.toggle('on', b.dataset.pk === v));
+    $('#c-' + k).value = S[k];
+  });
+  document.querySelectorAll('.wybor').forEach(w => {
+    const v = S[w.dataset.fk], f = v || S.font, b = w.querySelector('.wyb-btn');
+    b.style.fontFamily = `'${f}'`;
+    b.innerHTML = `<span>${f}</span>${w.dataset.fk === 'fontDol' && !v ? '<small>jak górny</small>' : ''}`;
+    w.querySelectorAll('[data-fv]').forEach(o => { const on = o.dataset.fv === (v || ''); o.classList.toggle('on', on); o.setAttribute('aria-selected', on); });
+  });
+  rysujGrad(0); rysujGrad(1);
+  document.querySelectorAll('.linia').forEach(l => { l.querySelector('.l-tekst').textContent = S[+l.dataset.g ? 'dol' : 'gora'] || 'pusta'; });
+  $('.linia[data-g="1"]').hidden = !pokazDol; $('#dodaj').hidden = pokazDol;
+  for (const [a, k] of [['tx', 'tex'], ['nk', 'nak']]) document.querySelectorAll(`[data-${a}]`).forEach(b => { const on = b.dataset[a] === S[k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#nak-opcje').hidden = S.nak === 'brak';
+  $('#c-nakKol').value = S.nakKol;
+  kafle();
+  window.kolorSync?.();
+  document.querySelectorAll('.pokretlo').forEach(el => { const v = ((Math.round(S[el.dataset.k]) % 360) + 360) % 360; el.style.setProperty('--a', v + 'deg'); el.setAttribute('aria-valuenow', v); $('#v-' + el.dataset.k).textContent = v + '°'; });
+}
+const WYB = [1, 1];
+const kluczGrad = g => g ? 'gradDol' : 'gradGora';
+const edyt = g => S[kluczGrad(g)] || (S[kluczGrad(g)] = stopy(g).map(x => x.slice()));
+function rysujGrad(g, ciagniety, usun) {
+  const el = document.querySelector(`.grad[data-g="${g}"]`), st = stopy(g);
+  WYB[g] = clamp(WYB[g], 0, st.length - 1);
+  el.querySelector('.tlo').style.background = `linear-gradient(90deg,${st.slice().sort((a, b) => a[0] - b[0]).map(([p, c]) => `${c} ${(p * 100).toFixed(1)}%`).join(',')})`;
+  el.querySelector('.znaczniki').innerHTML = st.map(([p, c], i) => `<button class="zn${i === WYB[g] ? ' on' : ''}${i === ciagniety && usun ? ' usun' : ''}" data-i="${i}" style="left:${p * 100}%;--c:${c}" aria-label="Punkt ${i + 1}, ${Math.round(p * 100)}%"></button>`).join('');
+  const [p, c] = st[WYB[g]];
+  el.querySelector('input').value = c; el.querySelector('.kst').style.setProperty('--c', c);
+  el.querySelector('.poz').textContent = `Punkt ${WYB[g] + 1} z ${st.length}, pozycja ${Math.round(p * 100)}%`;
+  el.querySelector('[data-ga=auto]').classList.toggle('on', !(g ? S.gradDol : S.gradGora));
+  el.querySelector('[data-ga=minus]').disabled = st.length <= 2;
+}
+const zmien = p => { Object.assign(S, p); zapisz(); ui(); odswiez(); };
+
+document.addEventListener('input', e => {
+  const t = e.target, id = t.id;
+  if (id.startsWith('s-')) zmien({ [id.slice(2)]: +t.value });
+  else if (id === 'c-kGora' || id === 'c-kDol') zmien({ [id.slice(2)]: t.value, [id === 'c-kGora' ? 'wyp0' : 'wyp1']: 'kolor' });
+  else if (id.startsWith('c-')) zmien({ [id.slice(2)]: t.value });
+  else if (id === 'gora' || id === 'dol') zmien({ [id]: t.value });
+  else if (id.startsWith('g-kol-')) { const g = +id.slice(6); edyt(g)[WYB[g]][1] = t.value; zmien({}); }
+});
+let ciag = null, obrot = null;
+const katZ = (e, el) => { const r = el.getBoundingClientRect(), a = Math.atan2(e.clientX - r.left - r.width / 2, r.top + r.height / 2 - e.clientY) * 180 / Math.PI, k = e.shiftKey ? 15 : 1; return ((Math.round(a / k) * k) % 360 + 360) % 360; };
+document.addEventListener('pointerdown', e => {
+  const pk = e.target.closest('.pokretlo'), pasek = e.target.closest('.pasek');
+  if (pk) { obrot = pk; pk.setPointerCapture(e.pointerId); S[pk.dataset.k] = katZ(e, pk); ui(); odswiez(); e.preventDefault(); return; }
+  if (!pasek || e.button > 0) return;
+  const g = +pasek.closest('.grad').dataset.g, r = pasek.querySelector('.tlo').getBoundingClientRect(), zn = e.target.closest('.zn');
+  let i;
+  if (zn) i = +zn.dataset.i;
+  else { const st = edyt(g), p = Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000) / 1000; st.push([p, doHex(kolorW(st, p))]); i = st.length - 1; }
+  WYB[g] = i; ciag = { g, i, r, pasek, usun: false };
+  pasek.setPointerCapture(e.pointerId); e.preventDefault();
+  ui(); odswiez();
+});
+document.addEventListener('pointermove', e => {
+  if (obrot) { S[obrot.dataset.k] = katZ(e, obrot); ui(); odswiez(); return; }
+  if (!ciag) return;
+  const st = edyt(ciag.g), r = ciag.r;
+  st[ciag.i][0] = Math.round(clamp((e.clientX - r.left) / r.width, 0, 1) * 1000) / 1000;
+  ciag.usun = st.length > 2 && e.clientY > r.bottom + 60;
+  rysujGrad(ciag.g, ciag.i, ciag.usun); odswiez();
+});
+const puscil = () => {
+  if (obrot) { obrot = null; zmien({}); }
+  if (!ciag) return;
+  if (ciag.usun) { edyt(ciag.g).splice(ciag.i, 1); WYB[ciag.g] = Math.max(0, ciag.i - 1); }
+  ciag = null; zmien({});
+};
+document.addEventListener('pointerup', puscil);
+document.addEventListener('pointercancel', puscil);
+document.addEventListener('dblclick', e => {
+  const pk = e.target.closest('.pokretlo'), zn = e.target.closest('.zn');
+  if (pk) zmien({ [pk.dataset.k]: D[pk.dataset.k] });
+  else if (zn) zn.closest('.grad').querySelector('input').click();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') zamknijListy();
+  const pk = e.target.closest?.('.pokretlo'), zn = e.target.closest?.('.zn'), kr = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key];
+  if (!kr || !(pk || zn)) return;
+  e.preventDefault();
+  if (pk) zmien({ [pk.dataset.k]: (S[pk.dataset.k] + kr * (e.shiftKey ? 15 : 1) + 360) % 360 });
+  else {
+    const g = +zn.closest('.grad').dataset.g, i = +zn.dataset.i, st = edyt(g);
+    st[i][0] = clamp(Math.round((st[i][0] + kr * 0.01) * 100) / 100, 0, 1); WYB[g] = i; zmien({});
+    document.querySelector(`.grad[data-g="${g}"] .zn[data-i="${i}"]`).focus();
+  }
+});
+// otwiera ustawienia jednej linijki (−1 zamyka obie)
+const rozwin = g => document.querySelectorAll('.linia').forEach(l => { const on = +l.dataset.g === g; l.classList.toggle('otw', on); l.querySelector('.l-otw').setAttribute('aria-expanded', on); });
+const zamknijListy = (poza) => document.querySelectorAll('.wybor.otw').forEach(w => { if (w !== poza) w.classList.remove('otw'); });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button');
+  zamknijListy(e.target.closest('.wybor'));
+  if (!b) return;
+  const d = b.dataset;
+  if (b.classList.contains('l-otw')) rozwin(b.closest('.linia').classList.contains('otw') ? -1 : +b.closest('.linia').dataset.g);
+  else if (b.id === 'dodaj') { pokazDol = true; ui(); rozwin(1); $('#dol').focus(); }
+  else if (b.classList.contains('l-usun')) { pokazDol = false; rozwin(0); zmien({ dol: '' }); }
+  else if (b.classList.contains('wyb-btn')) {
+    const w = b.parentElement;
+    w.classList.toggle('otw');
+    if (w.classList.contains('otw')) w.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  } else if (d.fv !== undefined) {
+    const k = b.closest('.wybor').dataset.fk, f = d.fv || null;
+    b.closest('.wybor').classList.remove('otw');
+    zmien(k === 'font' ? { font: f, rogi: KANCIASTE.includes(f) ? 'ostre' : 'okragle' } : { fontDol: f });
+  } else if (d.pk) {
+    const g = +b.parentElement.dataset.g;
+    zmien({ [g ? 'kDol' : 'kGora']: d.pk, ['wyp' + g]: 'kolor' });
+  } else if (d.z) {
+    document.querySelectorAll('.zakladki button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.strona').forEach(s => s.classList.toggle('on', s.id === 'z-' + d.z));
+    try { localStorage.setItem(KLUCZ + '-z', d.z); } catch (er) {}
+    kafle();
+  } else if (d.tx) zmien({ tex: d.tx });
+  else if (d.nk) zmien({ nak: d.nk });
+  else if (d.v) zmien({ [b.parentElement.dataset.k]: d.v });
+  else if (d.t) zmien({ [d.t]: !S[d.t] });
+  else if (d.m) { const m = MOTYWY[d.m]; zmien({ kGora: m[1], kGlebiaGora: m[2], kObrys: m[3], gradGora: null, wyp0: 'kolor' }); }
+  else if (d.ga) {
+    const g = +b.closest('.grad').dataset.g;
+    if (d.ga === 'auto') { WYB[g] = 1; zmien({ [kluczGrad(g)]: null }); }
+    else if (d.ga === 'minus') { const st = edyt(g); if (st.length > 2) { st.splice(WYB[g], 1); WYB[g] = Math.max(0, WYB[g] - 1); } zmien({}); }
+    else {
+      const st = edyt(g), ps = st.map(x => x[0]).sort((a, b) => a - b);
+      let p = 0.5, dl = -1;
+      for (let i = 1; i < ps.length; i++) if (ps[i] - ps[i - 1] > dl) { dl = ps[i] - ps[i - 1]; p = (ps[i] + ps[i - 1]) / 2; }
+      st.push([Math.round(p * 1000) / 1000, doHex(kolorW(st, p))]); WYB[g] = st.length - 1; zmien({});
+    }
+  }
+  else if (d.i !== undefined) { const g = +b.closest('.grad').dataset.g; WYB[g] = +d.i; rysujGrad(g); }
+  else if (b.id === 'losuj') zmien({ seed: S.seed + 1, rozrzut: S.rozrzut || 25 });
+  else if (b.id === 'reset') zmien({ ...D, gora: S.gora, dol: S.dol });
+  else if (b.id === 'png' || b.id === 'psd') zapiszPlik(b, b.id);
+});
+try { const z = localStorage.getItem(KLUCZ + '-z'); if (z) document.querySelector(`.zakladki [data-z="${z}"]`)?.click(); } catch (e) {}
+new ResizeObserver(odswiez).observe($('#scena'));
+ui(); odswiez();
+}
+</script>
+</body>
+</html>

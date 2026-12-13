@@ -4,7 +4,12 @@ import Nav, { type NavCategory, type NavWork } from "./Nav";
 // Pasek nawigacji: kategorie i najnowsze prace z bazy (do rozwijanego „Portfolio”) idą do części klienckiej
 export default async function Navbar() {
   const cats = await getPortfolio();
-  const categories: NavCategory[] = cats.map((c) => ({ slug: c.slug, name: c.name, image: c.image, count: c.works.length }));
+  const categories: NavCategory[] = cats.map((c) => ({
+    slug: c.slug,
+    name: c.name,
+    image: c.image,
+    images: [...new Set([c.image, ...c.works.map((w) => w.image)].filter(Boolean))].slice(0, 6),
+  }));
   const latest: NavWork[] = latestWorks(cats, 4).map((w) => ({
     slug: w.slug,
     name: w.name,

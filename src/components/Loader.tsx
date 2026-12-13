@@ -24,7 +24,7 @@ export function LoaderScreen({ k = 1, label = "Ładowanie strony" }: { k?: numbe
       role="status"
       aria-label={label}
     >
-      <motion.div className="flex flex-col items-center gap-8" exit={{ scale: 1.12, opacity: 0, filter: "blur(6px)" }} transition={{ duration: 0.8, ease }}>
+      <motion.div exit={{ scale: 1.12, opacity: 0, filter: "blur(6px)" }} transition={{ duration: 0.8, ease }}>
         <svg viewBox={MARK.viewBox} className="size-14" fill="none" aria-hidden>
           {parts.map((p, i) => {
             const anim = {
@@ -53,9 +53,6 @@ export function LoaderScreen({ k = 1, label = "Ładowanie strony" }: { k?: numbe
             style={{ transformBox: "fill-box", transformOrigin: "center" }}
           />
         </svg>
-        <span className="relative h-px w-24 overflow-hidden bg-line">
-          <motion.span className="absolute inset-0 origin-left bg-ink/70" initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.8 * k, ease }} />
-        </span>
       </motion.div>
     </motion.div>
   );

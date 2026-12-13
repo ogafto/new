@@ -1,4 +1,4 @@
-// Zakładka „Narzędzia”: darmowe generatory. Każdy to osobna strona HTML z public/tools/, osadzona w ramce.
+// Zakładka „Narzędzia”: generatory i inne narzędzia. Każdy to osobna strona HTML z public/tools/, osadzona w ramce.
 
 export type Tool = { key: string; name: string; src: string };
 

@@ -94,7 +94,7 @@ export default function ToolsIndex({ tools }: { tools: Tool[] }) {
   return (
     <main className="relative overflow-x-clip">
       <section className="relative mx-auto max-w-[1400px] px-3 pt-24 pb-16 sm:px-10 sm:pt-32">
-        <h1 className="sr-only">Narzędzia: generatory napisów</h1>
+        <h1 className="sr-only">Narzędzia</h1>
         <div className="flex px-2 sm:px-0">
           {/* przełącznik: biała kapsuła przesuwa się pod wybraną opcją */}
           <motion.div

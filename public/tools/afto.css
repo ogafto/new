@@ -17,9 +17,8 @@ button,input,select{font:inherit;color:inherit}
 ::selection{background:var(--accent);color:#fff}
 :focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
 
-/* tło sceny: fioletowa poświata i delikatna siatka linii jak w hero strony */
+/* tło sceny: delikatna siatka linii jak w hero strony, bez poświaty za napisem */
 .tlo-sceny{background:
-  radial-gradient(55% 55% at 50% 50%,rgba(139,108,255,.14),transparent 70%),
   linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
   linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
   var(--bg)}
@@ -121,7 +120,6 @@ input[type=color]{pointer-events:none}
 .l-otw{flex:1;display:flex;align-items:center;gap:10px;height:46px;padding:0 12px;border:0;border-radius:14px;background:none;color:var(--ink);font-size:15px;cursor:pointer;text-align:left;transition:background-color .3s}
 .l-otw:hover{background:rgba(255,255,255,.03)}
 .l-otw::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--accent-2);box-shadow:0 0 0 3px rgba(139,108,255,.18),0 0 10px rgba(139,108,255,.8)}
-.l-nr{flex:none;color:var(--muted);font-size:13px}
 .l-tekst{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-weight:500}
 .l-otw::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--ease)}
 .linia.otw .l-otw::after{transform:translateY(2px) rotate(-135deg)}

@@ -82,18 +82,29 @@ body{overflow:hidden}
 .probka{width:28px;height:28px;border-radius:50%;border:0;padding:0;cursor:pointer;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.16);transition:transform .3s var(--ease)}
 .probka:hover{transform:scale(1.1)}
 .probka.on{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
-.linia .grad{background:rgba(255,255,255,.02)}
-.linia:not([data-w=kolor]) .probki,.linia:not([data-w=kolor]) .hexrow,.linia:not([data-w=gradient]) .grad{display:none}
+.wyp{display:grid;gap:12px;padding:14px}.wyp[hidden]{display:none}
+.wyp-gl{padding:0 4px;color:var(--ink);font-size:15px}
+.wyp .grad{background:rgba(255,255,255,.02)}
+.wyp:not([data-w=kolor]) .probki,.wyp:not([data-w=kolor]) .hexrow,.wyp:not([data-w=gradient]) .grad{display:none}
 .tecza-pas{height:10px;border-radius:999px;background:linear-gradient(90deg,#ff4d4d,#ffd84a,#3df07a,#22d8f0,#5b6bff,#d14aff)}
-.linia:not([data-w=tecza]) .tecza-pas{display:none}
-.opcje{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-/* zakładka Tekstury: kafelki z podglądem „ABC” w kolorach i czcionce górnego napisu */
+.wyp:not([data-w=tecza]) .tecza-pas{display:none}
+/* nakładki (zakładka Efekty): kafelki z „ABC” w kolorach i czcionce górnego napisu */
 .kafle{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.kafel{display:grid;gap:7px;justify-items:center;padding:10px 6px 9px;border-radius:16px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:inherit;font-size:12.5px;line-height:1.2;cursor:pointer;transition:border-color .3s,color .3s,background-color .3s}
+.kafel{position:relative;display:grid;gap:7px;justify-items:center;padding:10px 6px 9px;border-radius:16px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:inherit;font-size:12.5px;line-height:1.2;cursor:pointer;transition:border-color .3s,color .3s,background-color .3s}
 .kafel:hover{border-color:var(--line-2);color:var(--ink)}
 .kafel.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
-.kafel canvas{width:100%;height:auto}
+.kafel canvas{width:100%;height:auto;transition:transform .4s var(--ease)}
+.kafel:hover canvas{transform:translateY(-2px)}
+.kafel.on::after{content:"";position:absolute;top:6px;right:6px;width:16px;height:16px;border-radius:50%;background:var(--accent) var(--check) center/10px no-repeat}
 .nak-opcje{display:grid;gap:12px}.nak-opcje[hidden]{display:none}
+/* zakładka Efekty: sekcje rozwijane jak linijki napisu, otwarta jedna naraz */
+.sekcja{display:grid;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:6px}
+.s-tyt{flex:1;font-weight:500}
+.sekcja .l-otw small{color:var(--muted);font-size:13px}
+.sekcja.otw .l-otw::after{transform:translateY(2px) rotate(-135deg)}
+.sekcja.otw .l-tresc{display:grid}
+.sekcja .karta{padding:0 6px;border:0;background:none}
+.sekcja .pokretla{padding:6px 0 0}
 @media (max-width:820px){
   body{overflow:auto}
   .app{display:block;height:auto;min-height:100vh}
@@ -117,37 +128,25 @@ body{overflow:hidden}
   <section class="scena tlo-sceny" id="scena"><canvas id="podglad" aria-label="Podgląd logo"></canvas><div class="info" id="info"></div></section>
   <aside class="panel">
     <div class="zakladki">
-      <button data-z="tekst" class="on">Napis</button><button data-z="kolory">Motywy</button><button data-z="tekstury">Tekstury</button><button data-z="efekty">Efekty</button>
+      <button data-z="tekst" class="on">Napis</button><button data-z="kolory">Kolor</button><button data-z="efekty">Efekty</button>
     </div>
     <div class="tresc">
       <div class="strona on" id="z-tekst">
         <div class="linia otw" data-g="0">
-          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="true"><span class="l-nr">Linijka 1</span><span class="l-tekst"></span></button></div>
+          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="true"><span class="l-tekst"></span></button></div>
           <div class="l-tresc">
           <div class="pole"><input id="gora" type="text" aria-label="Tekst linijki 1" maxlength="24" autocomplete="off" spellcheck="false" placeholder="np. AFTO"></div>
           <div class="wybor" data-fk="font"><button type="button" class="wyb-btn" aria-haspopup="listbox" aria-label="Czcionka górnego napisu"></button><div class="lista" role="listbox"></div></div>
-          <div class="seg" data-k="wyp0"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
-          <div class="probki" data-g="0"></div>
-          <div class="hexrow"><label class="hexk"><input type="color" id="c-kGora" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kGora" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
-          <div id="grad-0"></div>
-          <div class="tecza-pas"></div>
           </div>
         </div>
         <button type="button" class="dodaj" id="dodaj"><b>+</b> Dodaj drugą linijkę</button>
         <div class="linia" data-g="1" hidden>
-          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="false"><span class="l-nr">Linijka 2</span><span class="l-tekst"></span></button><button type="button" class="l-usun" aria-label="Usuń drugą linijkę">×</button></div>
+          <div class="l-gl"><button type="button" class="l-otw" aria-expanded="false"><span class="l-tekst"></span></button><button type="button" class="l-usun" aria-label="Usuń drugą linijkę">×</button></div>
           <div class="l-tresc">
           <div class="pole"><input id="dol" type="text" aria-label="Tekst linijki 2" maxlength="24" autocomplete="off" spellcheck="false" placeholder="np. MC"></div>
           <div class="wybor" data-fk="fontDol"><button type="button" class="wyb-btn" aria-haspopup="listbox" aria-label="Czcionka dolnego napisu"></button><div class="lista" role="listbox"></div></div>
-          <div class="seg" data-k="wyp1"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
-          <div class="probki" data-g="1"></div>
-          <div class="hexrow"><label class="hexk"><input type="color" id="c-kDol" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kDol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
-          <div id="grad-1"></div>
-          <div class="tecza-pas"></div>
           </div>
         </div>
-        <div class="karta" id="tecza-box" hidden><div id="suwaki-tecza"></div></div>
-        <div class="opcje"><button class="btn prz" data-t="wielkie"><i></i>Wielkie litery</button></div>
         <div class="tyt">Układ</div>
         <div class="seg" data-k="uklad"><button data-v="pion">Pionowo</button><button data-v="poz">Poziomo</button><button data-v="kol">Kolumna</button></div>
         <div class="tyt">Wyrównanie</div>
@@ -155,42 +154,80 @@ body{overflow:hidden}
         <div class="karta" id="suwaki-tekst"></div>
       </div>
       <div class="strona" id="z-kolory">
-        <div class="tyt">Gotowe motywy</div>
-        <div class="siatka" id="motywy"></div>
+        <div class="tyt">Kolor napisu</div>
+        <div class="karta wyp" data-g="0">
+          <div class="wyp-gl l-tekst"></div>
+          <div class="seg" data-k="wyp0"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
+          <div class="probki" data-g="0"></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-kGora" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kGora" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
+          <div id="grad-0"></div>
+          <div class="tecza-pas"></div>
+        </div>
+        <div class="karta wyp" data-g="1">
+          <div class="wyp-gl l-tekst"></div>
+          <div class="seg" data-k="wyp1"><button data-v="kolor">Kolor</button><button data-v="gradient">Gradient</button><button data-v="tecza">Tęcza</button></div>
+          <div class="probki" data-g="1"></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-kDol" aria-label="Kolor napisu"></label><b>#</b><input class="hex" data-for="c-kDol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor napisu w HEX"></div>
+          <div id="grad-1"></div>
+          <div class="tecza-pas"></div>
+        </div>
+        <div class="karta" id="tecza-box" hidden><div id="suwaki-tecza"></div></div>
+        <p class="podp" id="grad-podp">Gradient: kliknij pod paskiem, żeby dodać punkt, przeciągnij go w dół, żeby usunąć.</p>
         <div class="tyt">Kolory bryły</div>
         <div class="karta" id="kolory"></div>
-        <p class="podp">Gradient ustawiasz przy napisie: wybierz „Gradient”, kliknij pod paskiem, żeby dodać punkt, przeciągnij go w dół, żeby usunąć.</p>
-      </div>
-      <div class="strona" id="z-tekstury">
-        <div class="tyt">Tekstura</div>
-        <div class="kafle" id="tekstury"></div>
-        <div class="tyt">Nakładka</div>
-        <div class="kafle" id="nakladki"></div>
-        <div class="nak-opcje" id="nak-opcje">
-          <div class="seg" data-k="mies"><button data-v="source-over">Zwykłe</button><button data-v="overlay">Nakładka</button><button data-v="multiply">Mnożenie</button><button data-v="screen">Jasne</button></div>
-          <div class="hexrow"><label class="hexk"><input type="color" id="c-nakKol" aria-label="Kolor nakładki"></label><b>#</b><input class="hex" data-for="c-nakKol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor nakładki w HEX"></div>
-          <div class="karta" id="suwaki-nak"></div>
-        </div>
+        <div class="tyt">Gotowe motywy</div>
+        <div class="siatka" id="motywy"></div>
       </div>
       <div class="strona" id="z-efekty">
-        <div class="tyt">Bryła 3D</div>
-        <div class="karta" id="suwaki-bryla"></div>
-        <div class="tyt">Rogi obrysu</div>
-        <div class="seg" data-k="rogi"><button data-v="okragle">Okrągłe</button><button data-v="ostre">Ostre</button></div>
-        <div class="tyt">Kierunki</div>
-        <div class="karta pokretla">
-          <div class="pk"><div class="pokretlo" data-k="swiatlo" tabindex="0" role="slider" aria-label="Kierunek światła"><i></i></div><span>Światło</span><b id="v-swiatlo"></b></div>
-          <div class="pk"><div class="pokretlo" data-k="pasyKat" tabindex="0" role="slider" aria-label="Kierunek gradientu"><i></i></div><span>Gradient</span><b id="v-pasyKat"></b></div>
-          <div class="pk"><div class="pokretlo" data-k="wcKat" tabindex="0" role="slider" aria-label="Strona wcięć"><i></i></div><span>Wcięcia</span><b id="v-wcKat"></b></div>
+        <div class="sekcja" id="sek-bryla">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Napis</span></button>
+          <div class="l-tresc">
+            <div class="karta" id="suwaki-bryla"></div>
+            <div class="seg" data-k="rogi"><button data-v="okragle">Okrągłe rogi</button><button data-v="ostre">Ostre rogi</button></div>
+          </div>
         </div>
-        <div class="tyt">Litery</div>
-        <div class="karta" id="suwaki-litery"></div>
-        <div class="dwa"><button class="btn prz" data-t="pasy"><i></i>Pasy</button><button class="btn prz" data-t="wciecia"><i></i>Wcięcia</button></div>
-        <div class="tyt">Gradient i pasy</div>
-        <div class="karta" id="suwaki-pasy"></div>
-        <div class="tyt">Wcięcia (biała krawędź)</div>
-        <div class="karta" id="suwaki-wciecia"></div>
-        <div class="dwa"><button class="btn maly" id="losuj">Losuj rozrzut</button><button class="btn maly" id="reset">Domyślne</button></div>
+        <div class="sekcja" id="sek-nak">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Nakładka</span><small id="h-nak"></small></button>
+          <div class="l-tresc">
+            <div class="kafle" id="nakladki"></div>
+            <div class="nak-opcje" id="nak-opcje">
+              <div class="hexrow"><label class="hexk"><input type="color" id="c-nakKol" aria-label="Kolor nakładki"></label><b>#</b><input class="hex" data-for="c-nakKol" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor nakładki w HEX"></div>
+              <div class="karta" id="suwaki-nak"></div>
+            </div>
+          </div>
+        </div>
+        <div class="sekcja" id="sek-litery">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Litery</span></button>
+          <div class="l-tresc">
+            <div class="karta" id="suwaki-litery"></div>
+            <button class="btn maly" id="losuj">Losuj rozrzut</button>
+          </div>
+        </div>
+        <div class="sekcja" id="sek-pasy">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Gradient i pasy</span><small id="h-pasy"></small></button>
+          <div class="l-tresc">
+            <button class="btn prz" data-t="pasy"><i></i>Pasy</button>
+            <div class="karta" id="suwaki-pasy"></div>
+          </div>
+        </div>
+        <div class="sekcja" id="sek-wciecia">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Wcięcia (biała krawędź)</span><small id="h-wciecia"></small></button>
+          <div class="l-tresc">
+            <button class="btn prz" data-t="wciecia"><i></i>Wcięcia</button>
+            <div class="karta" id="suwaki-wciecia"></div>
+          </div>
+        </div>
+        <div class="sekcja" id="sek-kier">
+          <button type="button" class="l-otw" aria-expanded="false"><span class="s-tyt">Kierunki</span></button>
+          <div class="l-tresc">
+            <div class="karta pokretla">
+              <div class="pk"><div class="pokretlo" data-k="swiatlo" tabindex="0" role="slider" aria-label="Kierunek światła"><i></i></div><span>Światło</span><b id="v-swiatlo"></b></div>
+              <div class="pk"><div class="pokretlo" data-k="pasyKat" tabindex="0" role="slider" aria-label="Kierunek gradientu"><i></i></div><span>Gradient</span><b id="v-pasyKat"></b></div>
+              <div class="pk"><div class="pokretlo" data-k="wcKat" tabindex="0" role="slider" aria-label="Strona wcięć"><i></i></div><span>Wcięcia</span><b id="v-wcKat"></b></div>
+            </div>
+          </div>
+        </div>
+        <button class="btn maly" id="reset">Przywróć domyślne</button>
       </div>
     </div>
     <div class="eksport">
@@ -232,11 +269,11 @@ const SUW = {
 };
 // szybkie kolory napisu (kółka pod czcionką)
 const PROBKI = ['#ffffff', '#f2f3f5', '#a9b0bb', '#ff4048', '#ff8a3a', '#ffb020', '#ffd84a', '#a8ec3a', '#2bd46a', '#3df0b8', '#22d8f0', '#3b7cff', '#7c6bff', '#b04aff', '#ff5fb4'];
-const D = { gora: 'AFTO', dol: 'WORKS', wielkie: true, font: 'Lilita One', uklad: 'pion', wyr: 'srodek', skalaDol: 1,
+const D = { gora: 'AFTO', dol: 'WORKS', font: 'Lilita One', uklad: 'pion', wyr: 'srodek', skalaDol: 1,
   glebia: 68, obrys: 44, odstep: -4, wiersze: 18, wys: 1.14, persp: 55, rozrzut: 15, obrot: 0, seed: 7, pasy: true, wciecia: true,
   cien: 55, kontrast: 100, rogi: 'okragle', swiatlo: 327, wcKat: 147, gradGora: null, gradDol: null, grad: 100, pasyIle: 3, pasyKat: 28, pasySila: 40, wcGrub: 3.5, wcSila: 95, wcZasieg: 20, kWciecia: '#ffffff',
   kGora: '#3b7cff', kDol: '#f2f3f5', kGlebiaGora: '#1d3fd2', kGlebiaDol: '#868b94', kObrys: '#060d26',
-  fontDol: null, wyp0: 'kolor', wyp1: 'kolor', teczaH: 0, teczaS: 90, tex: 'brak', nak: 'brak', mies: 'source-over', nakKol: '#ffffff', nakSila: 70 };
+  fontDol: null, wyp0: 'kolor', wyp1: 'kolor', teczaH: 0, teczaS: 90, nak: 'brak', nakKol: '#ffffff', nakSila: 70 };
 const S = { ...D };
 const KANCIASTE = ['Minercraftory', 'Press Start 2P', 'Black Ops One', 'Squada One'];
 try {
@@ -376,7 +413,7 @@ function rozmiar(f) {
 }
 function geometria() {
   const fg = font(S.font), fd = font(S.fontDol || S.font), brak = new Set();
-  const tekst = s => (S.wielkie ? s.toLocaleUpperCase('pl') : s).trim();
+  const tekst = s => s.trim();
   const g = litery(tekst(S.gora), fg, rozmiar(fg), 0, brak), d = litery(tekst(S.dol), fd, rozmiar(fd) * S.skalaDol, 1, brak);
   let wiersze;
   if (S.uklad === 'poz') {
@@ -480,14 +517,10 @@ function gradient(c, st, B) {
   return g;
 }
 
-// tekstura i nakładka (zakładka „Tekstury”): rysowane na osobnym płótnie przyciętym do liter i kładzione na warstwę napisu,
-// więc w PSD są częścią tej warstwy. Jednostki świata: CAP = 300 to wysokość wielkiej litery.
-const TEKSTURY = [['brak', 'Gładka'], ['faza', 'Faza'], ['metal', 'Metal'], ['neon', 'Neon'], ['kamien', 'Kamień'], ['cegly', 'Cegły'],
-  ['paski', 'Paski'], ['kratka', 'Kratka'], ['babelki', 'Bąbelki'], ['trawa', 'Trawa'], ['snieg', 'Śnieg'], ['ogien', 'Ogień']];
 const NAKLADKI = [['brak', 'Brak'], ['polysk', 'Połysk'], ['blysk', 'Błysk'], ['szklo', 'Szkło'], ['obrys', 'Obrys'], ['wytl', 'Wytłoczenie'],
   ['gora', 'Blask góra'], ['dol', 'Blask dół'], ['boki', 'Blask boki'], ['miekkie', 'Miękkie brzegi'], ['kafelki', 'Kafelki'], ['zanik', 'Zanik w dół']];
-if (!TEKSTURY.some(([v]) => v === S.tex)) S.tex = 'brak';
 if (!NAKLADKI.some(([v]) => v === S.nak)) S.nak = 'brak';
+// nakładka (zakładka „Efekty”): rysowana na osobnym płótnie przyciętym do liter i kładziona na warstwę napisu, więc w PSD jest częścią tej warstwy
 const PLOTNA = [document.createElement('canvas'), document.createElement('canvas')];
 function plotno(c, i) {
   const o = PLOTNA[i], x = o.getContext('2d');
@@ -498,92 +531,19 @@ function plotno(c, i) {
 const wyczysc = x => { x.save(); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.restore(); };
 const naloz = (z, x, tryb = 'source-over', a = 1) => { z.save(); z.setTransform(1, 0, 0, 1, 0, 0); z.globalCompositeOperation = tryb; z.globalAlpha = a; z.drawImage(x.canvas, 0, 0); z.restore(); };
 const rgba = (h, a) => `rgba(${hex(h).map(v => Math.round(v * 255)).join(',')},${a})`;
-const los = (i, j) => (rnd(i, j) + 1) / 2;
-function wykoncz(c, its, tex = S.tex, nak = S.nak) {
-  if (tex === 'brak' && nak === 'brak') return;
+function wykoncz(c, its, nak = S.nak) {
+  if (nak === 'brak') return;
   const L = new Path2D(), B = ramka(punkty(its)), H = B[3] - B[1], o = plotno(c, 0), t = plotno(c, 1), K = S.nakKol;
   its.forEach(it => L.addPath(it.sciezka));
   const przes = (dx, dy) => { const p = new Path2D(); its.forEach(it => sciezka(it.kont.map(k => k.map(([x, y]) => [x + dx, y + dy])), 0, null, p)); return p; };
   // pas przy krawędzi: litera bez litery przesuniętej o (dx, dy); (0, h) daje pas na każdej górnej powierzchni
-  const pas = (dx, dy, kol, ogr) => {
-    wyczysc(t); t.save(); if (ogr) t.clip(ogr);
+  const pas = (dx, dy, kol) => {
+    wyczysc(t); t.save();
     t.fillStyle = kol; t.fill(L); t.globalCompositeOperation = 'destination-out'; t.fill(przes(dx, dy)); t.restore();
     naloz(o, t);
   };
-  const siatka = (s, f) => { for (let j = Math.floor(B[1] / s); j * s < B[3]; j++) for (let i = Math.floor(B[0] / s); i * s < B[2]; i++) f(i * s, j * s, i, j); };
   const ukos = (x, w, dx, p, y0 = B[3], y1 = B[1]) => { p.moveTo(x, y0); p.lineTo(x + w, y0); p.lineTo(x + w + dx, y1); p.lineTo(x + dx, y1); p.closePath(); };
-  // trawa i śnieg: czapa na górnych powierzchniach, w losowych pionowych pasach dłuższa (kępki, sople), z plamkami
-  const czapa = (h, kol, jasny, plamy, sz) => {
-    pas(0, h, kol);
-    for (let b = 1; b <= 3; b++) {
-      const p = new Path2D(); let n = 0;
-      for (let x = B[0], i = 0; x < B[2]; x += sz, i++) if (los(i, 7000 + b) < 0.22) { p.rect(x, B[1] - H, sz * (0.55 + 0.45 * los(i, 7100 + b)), 3 * H); n++; }
-      if (n) pas(0, h * (1 + b * 0.6), kol, p);
-    }
-    const p = new Path2D(); siatka(10, (x, y, i, j) => { if (los(i, j + 7300) < 0.3) p.rect(x, y, 10, 10); });
-    o.save(); o.globalCompositeOperation = 'source-atop'; o.fillStyle = plamy; o.fill(p); o.restore();
-    pas(0, 7, jasny);
-  };
-  const TEX = {
-    faza: () => { pas(14, 14, 'rgba(255,255,255,.5)'); pas(-14, -14, 'rgba(0,0,0,.35)'); },
-    metal: () => {
-      for (const it of its) {
-        const r = ramka(it.kont.flat()), g = o.createLinearGradient(0, r[1], 0, r[3]);
-        [[0, 'rgba(255,255,255,.55)'], [0.38, 'rgba(255,255,255,0)'], [0.5, 'rgba(0,0,0,.3)'], [0.56, 'rgba(255,255,255,.4)'], [0.76, 'rgba(255,255,255,0)'], [1, 'rgba(0,0,0,.28)']].forEach(([q, k]) => g.addColorStop(q, k));
-        o.fillStyle = g; o.fill(it.sciezka);
-      }
-      pas(8, 8, 'rgba(255,255,255,.55)'); pas(-8, -8, 'rgba(0,0,0,.3)');
-    },
-    neon: () => {
-      // ciemny środek, kolor litery zostaje tylko przy brzegu (jak świecąca rurka)
-      wyczysc(t); t.save(); t.fillStyle = 'rgba(8,5,16,.8)'; t.fill(L); t.globalCompositeOperation = 'destination-out'; t.lineJoin = 'round';
-      t.globalAlpha = 0.5; t.lineWidth = 48; t.stroke(L); t.globalAlpha = 1; t.lineWidth = 26; t.stroke(L); t.restore(); naloz(o, t);
-      o.lineWidth = 6; o.strokeStyle = 'rgba(255,255,255,.6)'; o.stroke(L);
-    },
-    kamien: () => {
-      const ci = new Path2D(), ja = new Path2D();
-      siatka(12, (x, y, i, j) => { const r = los(i, j + 5000); if (r < 0.2) ci.rect(x, y, 12, 12); else if (r > 0.86) ja.rect(x, y, 12, 12); });
-      o.fillStyle = 'rgba(0,0,0,.24)'; o.fill(ci); o.fillStyle = 'rgba(255,255,255,.2)'; o.fill(ja);
-      pas(0, 8, 'rgba(255,255,255,.3)'); pas(0, -8, 'rgba(0,0,0,.25)');
-    },
-    cegly: () => {
-      const bh = 40, bw = 84, f = new Path2D(), l = new Path2D();
-      for (let j = Math.floor(B[1] / bh); j * bh < B[3]; j++) {
-        const y = j * bh;
-        f.rect(B[0] - bw, y - 3, B[2] - B[0] + 2 * bw, 6); l.rect(B[0] - bw, y + 3, B[2] - B[0] + 2 * bw, 5);
-        for (let x = Math.floor(B[0] / bw) * bw - (j & 1) * bw / 2; x < B[2] + bw; x += bw) f.rect(x - 3, y, 6, bh);
-      }
-      o.fillStyle = 'rgba(0,0,0,.34)'; o.fill(f); o.fillStyle = 'rgba(255,255,255,.16)'; o.fill(l);
-    },
-    paski: () => { const p = new Path2D(); for (let x = B[0] - H; x < B[2]; x += 60) ukos(x, 28, H, p); o.fillStyle = 'rgba(255,255,255,.18)'; o.fill(p); },
-    kratka: () => { const p = new Path2D(); siatka(34, (x, y, i, j) => { if ((i + j) & 1) p.rect(x, y, 34, 34); }); o.fillStyle = 'rgba(0,0,0,.17)'; o.fill(p); },
-    babelki: () => {
-      const p = new Path2D(), bl = new Path2D(), s = 46, g = o.createLinearGradient(0, B[1], 0, B[3]);
-      siatka(s, (x, y, i, j) => {
-        if (los(i, j + 9000) < 0.45) return;
-        const r = 5 + 10 * los(i, j + 9300), cx = x + s * (0.2 + 0.6 * los(i, j + 9100)), cy = y + s * (0.2 + 0.6 * los(i, j + 9200)), hx = cx - r * 0.35, hy = cy - r * 0.35;
-        p.moveTo(cx + r, cy); p.arc(cx, cy, r, 0, Math.PI * 2); bl.moveTo(hx + r * 0.3, hy); bl.arc(hx, hy, r * 0.3, 0, Math.PI * 2);
-      });
-      g.addColorStop(0, 'rgba(0,0,30,0)'); g.addColorStop(1, 'rgba(0,0,30,.2)'); o.fillStyle = g; o.fill(L);
-      o.fillStyle = 'rgba(255,255,255,.2)'; o.fill(p); o.lineWidth = 2.5; o.strokeStyle = 'rgba(255,255,255,.5)'; o.stroke(p); o.fillStyle = 'rgba(255,255,255,.8)'; o.fill(bl);
-    },
-    trawa: () => czapa(38, '#5cb83a', '#a3ea6a', 'rgba(25,80,15,.5)', 16),
-    snieg: () => czapa(30, '#eef6ff', '#ffffff', 'rgba(140,180,225,.4)', 12),
-    // ogień: płomienie od dołu każdej litery, przyciemniony szczyt
-    ogien: () => its.forEach((it, j) => {
-      const r = ramka(it.kont.flat()), h = r[3] - r[1], d = o.createLinearGradient(0, r[1], 0, r[1] + h * 0.65);
-      d.addColorStop(0, 'rgba(30,8,0,.6)'); d.addColorStop(1, 'rgba(30,8,0,0)'); o.fillStyle = d; o.fill(it.sciezka);
-      for (const [m, w] of [[1, 0], [0.55, 1]]) {
-        const p = new Path2D(); p.moveTo(r[0] - 20, r[3] + 20);
-        for (let x = r[0] - 20, i = 0; x <= r[2] + 34; x += 17, i++) p.lineTo(x, r[3] - h * m * (0.28 + 0.5 * los(j * 64 + i, 8000 + w) * (i & 1 ? 1 : 0.45)));
-        p.lineTo(r[2] + 34, r[3] + 20); p.closePath();
-        if (w) o.fillStyle = 'rgba(255,236,150,.75)';
-        else { const g = o.createLinearGradient(0, r[3], 0, r[3] - h * 0.8); [[0, '#fff1a0'], [0.25, '#ffd23a'], [0.55, '#ff8a1c'], [0.85, '#e0401a'], [1, '#b02a12']].forEach(([q, k]) => g.addColorStop(q, k)); o.fillStyle = g; }
-        o.fill(p);
-      }
-    }),
-  };
-  // nakładka: rysowana kolorem nakładki (ciemne części czarnym), potem kładziona wybranym sposobem mieszania i kryciem
+// nakładka: rysowana kolorem nakładki (ciemne części czarnym), potem kładziona z wybranym kryciem
   const NAK = {
     polysk: () => {
       const g = o.createLinearGradient(0, B[1], 0, B[1] + H * 0.5); g.addColorStop(0, rgba(K, 1)); g.addColorStop(1, rgba(K, 0.3));
@@ -610,10 +570,7 @@ function wykoncz(c, its, tex = S.tex, nak = S.nak) {
     },
     zanik: () => { const g = o.createLinearGradient(0, B[1], 0, B[3]); g.addColorStop(0, rgba(K, 1)); g.addColorStop(1, rgba(K, 0)); o.fillStyle = g; o.fill(L); },
   };
-  o.save(); o.clip(L);
-  if (tex !== 'brak') { TEX[tex](); naloz(c, o); wyczysc(o); }
-  if (nak !== 'brak') { NAK[nak](); naloz(c, o, S.mies, S.nakSila / 100); }
-  o.restore();
+  o.save(); o.clip(L); NAK[nak](); naloz(c, o, 'source-over', S.nakSila / 100); o.restore();
 }
 
 function rysuj(sc, warstwa) {
@@ -760,11 +717,9 @@ document.querySelectorAll('.probki').forEach(el => {
     '';
 });
 $('#kolory').innerHTML = KOLORY.map(([id, n]) => `<label class="kol"><span>${n}</span><span class="k"><input type="color" id="c-${id}" aria-label="${n}"></span></label>`).join('');
-$('#tekstury').innerHTML = TEKSTURY.map(([v, n]) => `<button type="button" class="kafel" data-tx="${v}"><canvas width="200" height="90"></canvas><span>${n}</span></button>`).join('');
 $('#nakladki').innerHTML = NAKLADKI.map(([v, n]) => `<button type="button" class="kafel" data-nk="${v}"><canvas width="200" height="90"></canvas><span>${n}</span></button>`).join('');
-// podgląd kafelka: „ABC” czcionką i kolorem górnego napisu, z obrysem i płaską głębią; liczony od nowa tylko, gdy zmieni się to, co na nim widać
-const kluczK = ['', ''];
-function kafel(cv, its, tex, nak) {
+// kafelek nakładki: „ABC” czcionką i kolorem górnego napisu, z obrysem i płaską głębią
+function kafel(cv, its, nak) {
   const c = cv.getContext('2d'), B = ramka(punkty(its)), g = 22, ob = 14, W = cv.width, H = cv.height;
   const k = Math.min(W * 0.9 / (B[2] - B[0] + 2 * ob), H * 0.86 / (B[3] - B[1] + g + 2 * ob));
   c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
@@ -774,19 +729,18 @@ function kafel(cv, its, tex, nak) {
   c.fillStyle = S.kGlebiaGora; c.fill(dol);
   if (S.wyp0 === 'tecza') its.forEach((it, j) => { c.fillStyle = gradient(c, stopyAuto(teczaKolor(j, its.length)), ramka(it.kont.flat())); c.fill(it.sciezka); });
   else { c.fillStyle = gradient(c, stopy(0), B); its.forEach(it => c.fill(it.sciezka)); }
-  wykoncz(c, its, tex, nak);
+  wykoncz(c, its, nak);
 }
+// liczone od nowa tylko, gdy kafelki są widoczne i zmieni się to, co na nich widać
+let kluczK = '';
 function kafle() {
-  if (!$('#z-tekstury').classList.contains('on')) return;
-  const baza = JSON.stringify([S.font, S.kGora, S.kGlebiaGora, S.kObrys, S.wyp0, S.gradGora, S.grad, S.pasy, S.pasyIle, S.pasySila, S.pasyKat, S.teczaH, S.teczaS, S.wys, S.odstep, S.seed]);
-  const klucze = [baza, baza + JSON.stringify([S.tex, S.mies, S.nakKol, S.nakSila])];
-  let its = null;
-  ['#tekstury', '#nakladki'].forEach((id, n) => {
-    if (kluczK[n] === klucze[n]) return;
-    kluczK[n] = klucze[n];
-    if (!its) { const f = font(S.font); its = litery('ABC', f, rozmiar(f), 0, new Set()); its.forEach(it => { it.sciezka = sciezka(it.kont, 0); }); }
-    $(id).querySelectorAll('.kafel').forEach(b => kafel(b.querySelector('canvas'), its, n ? S.tex : b.dataset.tx, n ? b.dataset.nk : 'brak'));
-  });
+  if (!$('#nakladki').offsetParent) return;
+  const klucz = JSON.stringify([S.font, S.kGora, S.wyp0, S.gradGora, S.grad, S.teczaH, S.teczaS, S.kGlebiaGora, S.kObrys, S.pasy, S.pasyIle, S.pasySila, S.pasyKat, S.wys, S.odstep, S.seed, S.nakKol, S.nakSila]);
+  if (kluczK === klucz) return;
+  kluczK = klucz;
+  const f = font(S.font), its = litery('ABC', f, rozmiar(f), 0, new Set());
+  its.forEach(it => { it.sciezka = sciezka(it.kont, 0); });
+  $('#nakladki').querySelectorAll('.kafel').forEach(b => kafel(b.querySelector('canvas'), its, b.dataset.nk));
 }
 $('#motywy').innerHTML = MOTYWY.map((m, i) => `<button class="motyw" data-m="${i}" style="--a:${m[1]};--b:${m[2]}">${m[0]}<i></i></button>`).join('');
 // lista czcionek: każda nazwa pisana swoją czcionką; dolny napis może brać czcionkę z górnego
@@ -807,7 +761,7 @@ function ui() {
   document.querySelectorAll('[data-t]').forEach(b => { b.classList.toggle('on', !!S[b.dataset.t]); b.setAttribute('aria-pressed', !!S[b.dataset.t]); });
   for (const [id] of KOLORY) { const e = $('#c-' + id); e.value = S[id]; e.parentElement.style.setProperty('--c', S[id]); }
   document.querySelectorAll('.motyw').forEach(b => { const m = MOTYWY[b.dataset.m]; b.classList.toggle('on', S.kGora === m[1] && S.kGlebiaGora === m[2] && S.kObrys === m[3]); });
-  document.querySelectorAll('.linia').forEach(l => { l.dataset.w = S['wyp' + l.dataset.g]; });
+  document.querySelectorAll('.wyp').forEach(l => { l.dataset.w = S['wyp' + l.dataset.g]; });
   $('#tecza-box').hidden = S.wyp0 !== 'tecza' && S.wyp1 !== 'tecza';
   document.querySelectorAll('.probki').forEach(el => {
     const k = +el.dataset.g ? 'kDol' : 'kGora', v = S[k].toLowerCase();
@@ -821,10 +775,14 @@ function ui() {
     w.querySelectorAll('[data-fv]').forEach(o => { const on = o.dataset.fv === (v || ''); o.classList.toggle('on', on); o.setAttribute('aria-selected', on); });
   });
   rysujGrad(0); rysujGrad(1);
-  document.querySelectorAll('.linia').forEach(l => { l.querySelector('.l-tekst').textContent = S[+l.dataset.g ? 'dol' : 'gora'] || 'pusta'; });
-  $('.linia[data-g="1"]').hidden = !pokazDol; $('#dodaj').hidden = pokazDol;
-  for (const [a, k] of [['tx', 'tex'], ['nk', 'nak']]) document.querySelectorAll(`[data-${a}]`).forEach(b => { const on = b.dataset[a] === S[k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('.linia, .wyp').forEach(l => { l.querySelector('.l-tekst').textContent = S[+l.dataset.g ? 'dol' : 'gora'] || 'pusta'; });
+  $('.linia[data-g="1"]').hidden = $('.wyp[data-g="1"]').hidden = !pokazDol; $('#dodaj').hidden = pokazDol;
+  document.querySelectorAll('[data-nk]').forEach(b => { const on = b.dataset.nk === S.nak; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   $('#nak-opcje').hidden = S.nak === 'brak';
+  $('#grad-podp').hidden = S.wyp0 !== 'gradient' && (S.wyp1 !== 'gradient' || !pokazDol);
+  $('#h-nak').textContent = NAKLADKI.find(([v]) => v === S.nak)[1];
+  $('#h-pasy').textContent = S.pasy ? 'Pasy wł.' : 'Pasy wył.';
+  $('#h-wciecia').textContent = S.wciecia ? 'Wł.' : 'Wył.';
   $('#c-nakKol').value = S.nakKol;
   kafle();
   window.kolorSync?.();
@@ -903,13 +861,19 @@ document.addEventListener('keydown', e => {
 });
 // otwiera ustawienia jednej linijki (−1 zamyka obie)
 const rozwin = g => document.querySelectorAll('.linia').forEach(l => { const on = +l.dataset.g === g; l.classList.toggle('otw', on); l.querySelector('.l-otw').setAttribute('aria-expanded', on); });
+// sekcje Efektów: otwarta jedna naraz (null zamyka wszystkie)
+const otworz = s => {
+  document.querySelectorAll('.sekcja').forEach(x => { const on = x === s; x.classList.toggle('otw', on); x.querySelector('.l-otw').setAttribute('aria-expanded', on); });
+  kafle();
+};
 const zamknijListy = (poza) => document.querySelectorAll('.wybor.otw').forEach(w => { if (w !== poza) w.classList.remove('otw'); });
 document.addEventListener('click', e => {
   const b = e.target.closest('button');
   zamknijListy(e.target.closest('.wybor'));
   if (!b) return;
   const d = b.dataset;
-  if (b.classList.contains('l-otw')) rozwin(b.closest('.linia').classList.contains('otw') ? -1 : +b.closest('.linia').dataset.g);
+  if (b.classList.contains('l-otw') && b.closest('.sekcja')) otworz(b.parentElement.classList.contains('otw') ? null : b.parentElement);
+  else if (b.classList.contains('l-otw')) rozwin(b.closest('.linia').classList.contains('otw') ? -1 : +b.closest('.linia').dataset.g);
   else if (b.id === 'dodaj') { pokazDol = true; ui(); rozwin(1); $('#dol').focus(); }
   else if (b.classList.contains('l-usun')) { pokazDol = false; rozwin(0); zmien({ dol: '' }); }
   else if (b.classList.contains('wyb-btn')) {
@@ -928,8 +892,7 @@ document.addEventListener('click', e => {
     document.querySelectorAll('.strona').forEach(s => s.classList.toggle('on', s.id === 'z-' + d.z));
     try { localStorage.setItem(KLUCZ + '-z', d.z); } catch (er) {}
     kafle();
-  } else if (d.tx) zmien({ tex: d.tx });
-  else if (d.nk) zmien({ nak: d.nk });
+  } else if (d.nk) zmien({ nak: d.nk });
   else if (d.v) zmien({ [b.parentElement.dataset.k]: d.v });
   else if (d.t) zmien({ [d.t]: !S[d.t] });
   else if (d.m) { const m = MOTYWY[d.m]; zmien({ kGora: m[1], kGlebiaGora: m[2], kObrys: m[3], gradGora: null, wyp0: 'kolor' }); }
@@ -950,6 +913,7 @@ document.addEventListener('click', e => {
   else if (b.id === 'png' || b.id === 'psd') zapiszPlik(b, b.id);
 });
 try { const z = localStorage.getItem(KLUCZ + '-z'); if (z) document.querySelector(`.zakladki [data-z="${z}"]`)?.click(); } catch (e) {}
+otworz($('#sek-bryla'));
 new ResizeObserver(odswiez).observe($('#scena'));
 ui(); odswiez();
 }

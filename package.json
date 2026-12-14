@@ -12,6 +12,7 @@
     "brand": "node --no-warnings scripts/brand/build.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.20.0",
     "@libsql/client": "^0.18.0",
     "@react-email/components": "^1.0.12",
     "@react-email/render": "^2.1.0",

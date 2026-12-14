@@ -6,4 +6,5 @@ export const tools: Tool[] = [
   { key: "3d", name: "Napis 3D", src: "/tools/generator-logo/index.html" },
   { key: "pikselowy", name: "Napis pikselowy", src: "/tools/generator-napisow/index.html" },
   { key: "prefixy", name: "Prefixy", src: "/tools/generator-prefixow/index.html" },
+  { key: "pixel-icon", name: "Pixel icon", src: "/tools/generator-ikon/index.html" },
 ];

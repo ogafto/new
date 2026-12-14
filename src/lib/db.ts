@@ -292,6 +292,20 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS afto_payments_status ON payments(status, created_at)`,
   `CREATE INDEX IF NOT EXISTS afto_payments_session ON payments(stripe_session)`,
   `CREATE INDEX IF NOT EXISTS afto_expenses_date ON expenses(date)`,
+  // Pixel icon: kody dostępu do generowania z AI (sprzedawane na Discordzie, tworzone w panelu)
+  `CREATE TABLE IF NOT EXISTS icon_keys (
+    id TEXT PRIMARY KEY,
+    code TEXT NOT NULL UNIQUE,
+    note TEXT,
+    days INTEGER NOT NULL,
+    max_icons INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    fixes INTEGER NOT NULL DEFAULT 0,
+    activated_at INTEGER,
+    last_at INTEGER,
+    disabled INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
 ];
 
 // kolumny dodane później — dopisywane do istniejących baz
@@ -301,7 +315,7 @@ const SCHEMA = [
  * dokleja się automatycznie.
  */
 const PREFIX = "afto_";
-const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers"];
+const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers", "icon_keys"];
 // tylko odwołania do tabel (po FROM/JOIN/INTO/UPDATE/…), nie aliasy kolumn typu „COUNT(*) pageviews”
 const TABLE_RE = new RegExp(`\\b(FROM|JOIN|INTO|UPDATE|EXISTS|REFERENCES|ON|TABLE)(\\s+)(${TABLES.join("|")})\\b`, "gi");
 export const sql = (q: string) => q.replace(TABLE_RE, (_, kw, sp, t) => `${kw}${sp}${PREFIX}${t}`);
@@ -326,7 +340,7 @@ async function migrate(client: Client) {
 }
 
 // podbij przy zmianie schematu — serwer dev przeładuje połączenie i dopisze tabele
-const VERSION = 15;
+const VERSION = 16;
 const g = globalThis as unknown as { __afto_db?: Promise<Client>; __afto_v?: number };
 
 async function init() {

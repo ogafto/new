@@ -51,6 +51,7 @@ function Live() {
 const LINKS = [
   { href: "/panel/admin/analityka", label: "Statystyki", icon: ICONS.chart },
   { href: "/panel/admin/portfolio", label: "Portfolio", icon: ICONS.grid },
+  { href: "/panel/admin/ikony", label: "Pixel icon", icon: ICONS.key },
 ];
 
 function NavItem({ l, on, big = false, layout }: { l: (typeof LINKS)[number]; on: boolean; big?: boolean; layout: string }) {
@@ -206,7 +207,7 @@ export default function PanelShell({ user, children }: Props) {
 
       {/* dok na telefonie */}
       <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+10px)] z-[60] rounded-[26px] border border-white/[0.08] bg-[rgb(16_16_22/0.92)] p-1.5 shadow-[0_24px_60px_-20px_rgb(0_0_0/0.95)] backdrop-blur-2xl lg:hidden" aria-label="Szybka nawigacja">
-        <ul className="grid grid-cols-3 items-center">
+        <ul className="grid grid-cols-4 items-center">
           {LINKS.map((x) => (
             <li key={x.href}>
               <Link href={x.href} className={`relative flex flex-col items-center gap-0.5 rounded-[20px] py-2 text-[10.5px] transition-colors ${!menu && current?.href === x.href ? "text-ink" : "text-dim"}`}>

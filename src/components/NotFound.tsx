@@ -19,8 +19,6 @@ export default function NotFound() {
 
   return (
     <main className="relative grid min-h-[100svh] place-items-center overflow-hidden px-5 pt-24 pb-16 sm:px-10">
-      <div className="pointer-events-none absolute top-1/2 left-1/2 size-[min(120vw,1100px)] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(139_108_255/0.16),transparent)]" aria-hidden />
-
       <div className="relative flex flex-col items-center text-center">
         <p className="h-display flex items-end overflow-hidden pb-[0.04em] text-[clamp(8rem,30vw,24rem)] leading-[0.8] tracking-[-0.07em]" aria-label="404">
           {["4", "0", "4"].map((ch, i) => (

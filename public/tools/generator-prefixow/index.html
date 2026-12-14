@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generator prefixów</title>
+<link rel="stylesheet" href="../afto.css">
+<style>
+/* układ generatora prefixów; wspólne elementy (kolory, kapsuły, kafelki) są w ../afto.css */
+body{overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
+.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:14px -6px 0;padding:0 6px 4px}
+.strona{display:none}.strona.on{display:grid;gap:12px}
+.tyt{margin:8px 4px -2px}
+.karta{padding:14px;display:grid;gap:12px}
+.pod{color:var(--muted);font-size:13px;margin:0 4px}
+/* kafelki: kształty z wpisanym tekstem, rysowane pikselami */
+.kafle{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.kafel{position:relative;display:grid;gap:9px;justify-items:center;align-content:center;min-height:84px;padding:14px 8px 10px;border-radius:16px;border:1px solid var(--line);background:var(--surface-2);color:var(--muted);font:inherit;font-size:12.5px;line-height:1.2;cursor:pointer;transition:border-color .3s,color .3s,background-color .3s}
+.kafel:hover{border-color:var(--line-2);color:var(--ink)}
+.kafel.on{border-color:var(--accent);color:var(--ink);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+.kafel.on::after{content:"";position:absolute;top:6px;right:6px;width:16px;height:16px;border-radius:50%;background:var(--accent) var(--check) center/10px no-repeat}
+.kafel canvas,.chip canvas,#duzy,#mala{image-rendering:pixelated;image-rendering:crisp-edges}
+.kafel canvas{max-width:100%;height:auto;transition:transform .4s var(--ease)}
+.kafel:hover canvas{transform:translateY(-2px)}
+/* wybór czcionki: rozwijana lista jak w generatorze 3D, każda nazwa narysowana swoją czcionką */
+.wybor{position:relative}
+.wybor.otw{z-index:30}
+.wyb-btn{width:100%;height:48px;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 20px;border-radius:999px;border:1px solid var(--line-2);background:rgba(255,255,255,.03);cursor:pointer;text-align:left;transition:border-color .3s}
+.wyb-btn:hover{border-color:rgba(255,255,255,.28)}
+.wyb-btn small,.lista small{margin-left:auto;font-size:12px;color:var(--muted)}
+.wyb-btn::after{content:"";flex:none;width:7px;height:7px;border-right:1.5px solid var(--muted);border-bottom:1.5px solid var(--muted);transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--ease)}
+.wybor.otw .wyb-btn{border-color:var(--accent-2)}
+.wybor.otw .wyb-btn::after{transform:translateY(2px) rotate(-135deg)}
+.lista{position:absolute;left:0;right:0;top:calc(100% + 8px);max-height:320px;overflow:auto;padding:6px;border-radius:20px;border:1px solid var(--line-2);background:var(--surface-2);box-shadow:0 30px 60px -10px rgba(0,0,0,.85);display:none}
+.wybor.otw .lista{display:grid;gap:2px}
+.lista button{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;border:0;border-radius:14px;background:none;cursor:pointer}
+.lista button:hover{background:rgba(255,255,255,.05)}
+.lista button.on{background:rgba(139,108,255,.16)}
+.wyb-btn canvas,.lista canvas{flex:none;image-rendering:pixelated;image-rendering:crisp-edges}
+/* ikony */
+.ikony{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+.ikony .chip{display:grid;place-items:center;border-radius:12px}
+.ikony .chip canvas{width:25px;height:25px}
+.brak{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--dim);position:relative}
+.brak::after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1.5px;background:var(--dim);transform:rotate(45deg)}
+/* własna ikona: siatka 7×7 do klikania */
+.rysuj{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center}
+.rys{display:grid;grid-template-columns:repeat(5,32px);gap:4px;touch-action:none;user-select:none}
+.rys button{width:32px;height:32px;padding:0;border:0;border-radius:8px;background:rgba(255,255,255,.06);cursor:pointer;transition:background-color .15s}
+.rys button:hover{background:rgba(255,255,255,.14)}
+.rys button.on{background:var(--c)}
+.rys-bok{display:grid;gap:10px;justify-items:start}
+.rys-bok .chip{width:64px;display:grid;place-items:center}
+.rys-bok .chip canvas{width:35px;height:35px}
+.btn.maly{height:40px;padding:0 16px;font-size:14px}
+/* kolory */
+.probki{display:flex;flex-wrap:wrap;gap:8px;padding:2px}
+.probka{width:26px;height:26px;border-radius:50%;border:0;padding:0;cursor:pointer;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.16);transition:transform .3s var(--ease)}
+.probka:hover{transform:scale(1.1)}
+.probka.on{box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
+.etyk{display:grid;gap:7px;color:var(--muted);font-size:13px}
+.etyk>span{margin:0 4px}
+[hidden]{display:none!important}
+.karta.suwaki{padding:4px 16px;gap:0}
+.karta.suwaki>*{padding:12px 0}
+.karta.suwaki>:not(:last-child){border-bottom:1px solid var(--line)}
+.grupa{display:grid;gap:12px}
+.ch.luzem{margin:2px 4px}
+.seg.strzalki button{font-size:16px;padding:0 4px}
+/* wgrany obrazek: kafelek z podglądem, przycisk i upuszczanie pliku */
+.wgr{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;transition:border-color .3s,background-color .3s}
+.wgr.nad{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.wgr .chip{width:64px;height:64px;display:grid;place-items:center}
+.wgr .chip canvas{image-rendering:pixelated;image-rendering:crisp-edges}
+.wgr .plus{font-size:24px;line-height:1;color:var(--dim)}
+.wgr .pod{margin:0}
+/* podgląd i pobieranie po prawej */
+.scena{display:flex;flex-direction:column;gap:16px;min-height:0;padding:14px 14px 14px 0}
+.szach{flex:1;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px;padding:28px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
+#duzy{display:block;flex:none}
+.wynik{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border-radius:28px}
+.wym{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;margin-right:auto;padding-left:6px}
+.wynik .btn{height:46px}
+/* telefon: podgląd przyklejony u góry, pod nim ustawienia, na końcu pobieranie */
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
+  .scena{display:contents}
+  .szach{order:-1;position:sticky;top:0;z-index:2;flex:none;height:34vh;min-height:200px;gap:20px;padding:16px;border-width:0 0 1px;border-radius:0}
+  .panel{order:1;margin:12px 10px;padding:12px;border-radius:24px}
+  .tresc{overflow:visible}
+  .wynik{order:2;margin:0 10px 16px;border-radius:24px}
+  .wynik .seg{flex:1 1 100%}
+  .wynik .btn{flex:1}
+  .wym{flex:1 1 100%;padding:0 6px}
+}
+/* na afto.works/narzedzia: bez tła ramki, panel, podgląd i pobieranie to osobne kafelki */
+.w-ramce body{background:none}
+.w-ramce .app{gap:16px}
+.w-ramce .panel{margin:0}
+.w-ramce .scena{padding:0}
+@media (max-width:820px){.w-ramce .szach{border-width:1px;border-radius:24px}.w-ramce .panel{margin:12px 0}.w-ramce .wynik{margin:0 0 16px}}
+</style>
+<script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="zakladki">
+      <button data-z="napis" class="on">Napis</button><button data-z="tlo">Styl</button><button data-z="ikona">Ikona</button>
+    </div>
+    <div class="tresc">
+      <div class="strona on" id="z-napis"></div>
+      <div class="strona" id="z-tlo"></div>
+      <div class="strona" id="z-ikona">
+        <div class="tyt">Ikona</div>
+        <div class="ikony" id="ikony"></div>
+        <label class="ch luzem" data-gdy="icon!=none&ksztalt=prostokat|kapsula|szesciokat"><input type="checkbox" data-k="ikonaOsobno"> Ikona w osobnym klocku</label>
+        <div class="tyt">Własna ikona</div>
+        <div class="karta rysuj">
+          <div class="rys" id="rys" aria-label="Rysowanie ikony 5 na 5 pikseli"></div>
+          <div class="rys-bok">
+            <button type="button" class="chip" data-ik="wlasna" aria-label="Użyj własnej ikony"><canvas id="mala" width="5" height="5"></canvas></button>
+            <button type="button" class="btn maly" id="wyczysc">Wyczyść</button>
+          </div>
+        </div>
+        <p class="pod">Klikaj albo przeciągaj po kratkach, żeby narysować ikonę.</p>
+        <div class="tyt">Kolor ikony</div>
+        <div class="karta">
+          <div class="probki" data-k="iconColor"></div>
+          <div class="hexrow"><label class="hexk"><input type="color" id="c-iconColor" data-k="iconColor" aria-label="Kolor ikony"></label><b>#</b><input class="hex" data-for="c-iconColor" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Kolor ikony w HEX"></div>
+        </div>
+        <div class="tyt">Własny obrazek</div>
+        <div class="karta wgr" id="wgr">
+          <button type="button" class="chip" data-ik="wgrana" aria-label="Użyj wgranego obrazka"><canvas id="wgrana" width="1" height="1"></canvas><span class="plus" id="wgr-pusto">+</span></button>
+          <div class="rys-bok">
+            <button type="button" class="btn maly" id="wgraj">Wgraj obrazek</button>
+            <p class="pod">PNG do 32 × 32 px, większy się zmniejszy. Plik możesz też upuścić tutaj.</p>
+          </div>
+          <input type="file" id="plik" accept="image/png,image/gif,image/webp,image/jpeg" hidden>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <main class="scena">
+    <div class="szach tlo-sceny">
+      <canvas id="duzy" aria-label="Podgląd prefixu"></canvas>
+    </div>
+    <section class="karta wynik">
+      <div class="seg" data-k="skala"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button><button data-v="8">×8</button><button data-v="16">×16</button><button data-v="32">×32</button></div>
+      <span class="wym" id="wym"></span>
+      <button class="btn glowny" id="png">Pobierz PNG</button>
+      <button class="btn" id="kopiuj">Kopiuj obrazek</button>
+    </section>
+  </main>
+</div>
+<script src="../kolor.js"></script>
+<script>
+// ==================================================================== kolory
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+// ==================================================================== płótno pikselowe
+const nowe = (w, h) => { const c = document.createElement('canvas'); c.width = Math.max(1, w); c.height = Math.max(1, h); return c; };
+class PC {
+  constructor(w, h) { this.w = Math.max(1, Math.round(w)); this.h = Math.max(1, Math.round(h)); this.c = nowe(this.w, this.h); this.x = this.c.getContext('2d'); }
+  px(x, y, col) { this.x.fillStyle = col; this.x.fillRect(Math.round(x), Math.round(y), 1, 1); }
+  rect(x, y, w, h, col) { if (w <= 0 || h <= 0) return; this.x.fillStyle = col; this.x.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h)); }
+  draw(s, x, y) { this.x.drawImage(s, Math.round(x), Math.round(y)); }
+}
+function upscale(src, k) {
+  const c = nowe(src.width * k, src.height * k), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height);
+  return c;
+}
+function przytnij(c) {
+  const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) if (d[(y * c.width + x) * 4 + 3]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  if (x1 < 0) return c;
+  const o = nowe(x1 - x0 + 1, y1 - y0 + 1); o.getContext('2d').drawImage(c, -x0, -y0);
+  return o;
+}
+
+// ==================================================================== maski (1 = piksel zajęty)
+class Mask {
+  constructor(w, h) { this.w = Math.max(1, Math.round(w)); this.h = Math.max(1, Math.round(h)); this.d = new Uint8Array(this.w * this.h); }
+  get(x, y) { return x >= 0 && y >= 0 && x < this.w && y < this.h ? this.d[y * this.w + x] : 0; }
+  set(x, y) { if (x >= 0 && y >= 0 && x < this.w && y < this.h) this.d[y * this.w + x] = 1; }
+  kazdy(f) { for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (this.d[y * this.w + x]) f(x, y); }
+  map(f) { const o = new Mask(this.w, this.h); for (let y = 0; y < this.h; y++) for (let x = 0; x < this.w; x++) if (f(x, y)) o.d[y * this.w + x] = 1; return o; }
+  static rows(w, h, L, R = L) {
+    const m = new Mask(w, h);
+    for (let j = 0; j < h; j++) { const a = Math.max(0, Math.round(L(j))), b = w - 1 - Math.max(0, Math.round(R(j))); for (let x = a; x <= b; x++) m.set(x, j); }
+    return m;
+  }
+  // bez krawędzi (4 sąsiadów)
+  // wnętrze po 8 sąsiadach: obramowanie zaokrąglonego rogu zostaje ciągłe
+  wnetrze() { return this.map((x, y) => [-1, 0, 1].every(i => [-1, 0, 1].every(j => this.get(x + i, y + j)))); }
+  // o piksel szerzej: po 4 sąsiadach albo po 8 (z rogami)
+  rozszerz(osiem) {
+    return this.map((x, y) => this.get(x, y) || this.get(x - 1, y) || this.get(x + 1, y) || this.get(x, y - 1) || this.get(x, y + 1) ||
+      (osiem && (this.get(x - 1, y - 1) || this.get(x + 1, y - 1) || this.get(x - 1, y + 1) || this.get(x + 1, y + 1))));
+  }
+  przesun([dx, dy]) { return this.map((x, y) => this.get(x - dx, y - dy)); }
+  lub(m) { return this.map((x, y) => this.get(x, y) || m.get(x, y)); }
+  bez(m) { return this.map((x, y) => this.get(x, y) && !m.get(x, y)); }
+  wklej(m, ox, oy) { m.kazdy((x, y) => this.set(x + ox, y + oy)); return this; }
+  granice() {
+    let x0 = this.w, y0 = this.h, x1 = -1, y1 = -1;
+    this.kazdy((x, y) => { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); });
+    return x1 < 0 ? null : { x0, y0, x1, y1 };
+  }
+}
+
+// rogi: o ile pikseli wcięty jest kolejny wiersz od góry (i od dołu)
+const ZAOKR = [[], [1], [2, 1], [3, 1, 1], [4, 2, 1, 1], [5, 3, 2, 1, 1]];
+const profil = (r, sciete) => sciete ? Array.from({ length: r }, (_, i) => r - i) : ZAOKR[r];
+const wciecie = (prof, h) => j => { const i = Math.min(j, h - 1 - j); return i < prof.length ? prof[i] : 0; };
+// kształt płytki: wcięcie wiersza j z lewej i z prawej
+const BOKI = {
+  prostokat: (h, prof) => [wciecie(prof, h), wciecie(prof, h)],
+  kapsula: h => { const r = h / 2, f = j => Math.ceil(r - Math.sqrt(Math.max(0, r * r - (j + 0.5 - r) ** 2)) - 0.35); return [f, f]; },
+  szesciokat: h => { const f = j => Math.floor(Math.abs(j - (h - 1) / 2)); return [f, f]; },
+};
+BOKI.wstega = BOKI.prostokat;
+
+// ==================================================================== kolory warstw
+const TECZA = ['#e02424', '#f97316', '#fde047', '#22c55e', '#22d3ee', '#3b82f6', '#a855f7'];
+const CZ = [0, 0, 0], BI = [255, 255, 255];
+const mieszaj = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k);
+const css = (c, a = 1) => a < 1 ? `rgba(${c.map(Math.round).join(',')},${a})` : `rgb(${c.map(Math.round).join(',')})`;
+// kolor w miejscu t (0…1) gradientu przez kilka kolorów
+const naGradiencie = (st, t) => {
+  const n = st.length - 1;
+  if (!n) return st[0];
+  const s = Math.min(n - 1e-9, Math.max(0, t) * n), i = Math.floor(s);
+  return mieszaj(st[i], st[i + 1], s - i);
+};
+// kolory warstwy (p: 'n' napis, 't' tło): krycie i funkcja t (0…1) → kolor; twarde = równe pasy bez mieszania
+function farby(d, p) {
+  const typ = d[p + 'Typ'], st = (typ === 'tecza' ? TECZA : typ === 'gradient' ? d[p + 'Kolory'].slice(0, d[p + 'Ile']) : [d[p + 'Kolor']]).map(rgb);
+  const twarde = d[p + 'Twarde'] && st.length > 1;
+  return { a: d[p + 'Krycie'] / 100, kolor: t => twarde ? st[Math.min(st.length - 1, Math.floor(Math.max(0, t) * st.length))] : naGradiencie(st, t) };
+}
+// miejsce piksela na gradiencie w prostokącie (x0, y0)–(x1, y1)
+function kierunek(k, x0, y0, x1, y1) {
+  const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const f = {
+    pion: (x, y) => (y - y0) / h,
+    ukos: (x, y) => (x - x0 + y - y0) / (w + h),
+    ukos2: (x, y) => (x - x0 + y1 - y) / (w + h),
+    srodek: (x, y) => Math.hypot((x - cx) / (w / 2), (y - cy) / (h / 2)),
+  }[k] || (x => (x - x0) / w);
+  return (x, y) => Math.min(1, Math.max(0, f(x, y)));
+}
+
+// ==================================================================== ikony 5×5 (wysokość liter; cień, obrys i kolor dostają jak napis)
+const IKONY = {
+  star: ['Gwiazda', '..#..|.###.|#####|.###.|##.##'],
+  crown: ['Korona', '#.#.#|#####|#.#.#|#####|#####'],
+  heart: ['Serce', '##.##|#####|#####|.###.|..#..'],
+  diamond: ['Diament', '.###.|##.##|#####|.###.|..#..'],
+  bolt: ['Piorun', '..##.|.##..|#####|..##.|.##..'],
+  sword: ['Miecz', '...##|..###|#.##.|.#...|#.#..'],
+  shield: ['Tarcza', '#####|#.###|#####|.###.|..#..'],
+  pickaxe: ['Kilof', '.###.|#.#.#|..#..|..#..|..#..'],
+  hammer: ['Młot', '###..|####.|###..|...#.|....#'],
+  fire: ['Ogień', '..#..|.##.#|.####|#####|.###.'],
+  skull: ['Czaszka', '.###.|#####|#.#.#|#####|.#.#.'],
+  trophy: ['Puchar', '#####|#####|.###.|..#..|.###.'],
+  medal: ['Medal', '#...#|.#.#.|.###.|#####|.###.'],
+  coin: ['Moneta', '.###.|##.##|#.#.#|##.##|.###.'],
+  gift: ['Prezent', '.#.#.|..#..|#####|##.##|##.##'],
+  play: ['Play', '#....|###..|#####|###..|#....'],
+  music: ['Nuta', '.####|.#..#|.#..#|##.##|##.##'],
+  check: ['Ptaszek', '....#|...##|#.##.|###..|.#...'],
+  plus: ['Plus', '..#..|..#..|#####|..#..|..#..'],
+  eye: ['Oko', '.....|.###.|##.##|.###.|.....'],
+  moon: ['Księżyc', '.###.|##...|#....|##...|.###.'],
+  sun: ['Słońce', '#.#.#|.###.|##.##|.###.|#.#.#'],
+  flag: ['Flaga', '####.|#####|####.|#....|#....'],
+  bell: ['Dzwonek', '..#..|.###.|.###.|#####|..#..'],
+  potion: ['Mikstura', '.###.|..#..|.###.|##.##|.###.'],
+  ghost: ['Duch', '.###.|#####|#.#.#|#####|#.#.#'],
+  rocket: ['Rakieta', '..#..|.###.|.###.|#####|#.#.#'],
+  key: ['Klucz', '.###.|.#.#.|.###.|..#..|..##.'],
+  lock: ['Kłódka', '.###.|.#.#.|#####|##.##|#####'],
+  leaf: ['Liść', '..###|.####|#####|.##..|#....'],
+  user: ['Gracz', '.###.|.###.|.....|#####|#####'],
+  house: ['Dom', '..#..|.###.|#####|##.##|##.##'],
+};
+// ikona bez cieni do kafelków w panelu
+function ikonaPlaska(rows, color) {
+  const pc = new PC(5, 5);
+  rows.forEach((r, y) => [...r].forEach((c, x) => c === '#' && pc.px(x, y, color)));
+  return pc.c;
+}
+const wlasneRzedy = s => Array.from({ length: 5 }, (_, y) => [...s.slice(y * 5, y * 5 + 5)].map(v => v === '1' ? '#' : '.').join(''));
+// ==================================================================== czcionki pikselowe (własne)
+// glif: wiersze '#'/'.', t = przesunięcie w pionie względem góry wersalików
+const zbuduj = mapa => {
+  const gl = {};
+  for (const [k, v] of Object.entries(mapa)) gl[k] = { r: v.split('|'), t: 0 };
+  return gl;
+};
+const ZNAKI7 = { // znaki wspólne dla czcionek 7 px
+  ' ': '...|...|...|...|...|...|...', '!': '#|#|#|#|#|.|#', '?': '.###.|#...#|....#|...#.|..#..|.....|..#..', '.': '.|.|.|.|.|.|#', ',': '.|.|.|.|.|.|#|#',
+  ':': '.|.|#|.|.|.|#', '-': '.....|.....|.....|#####|.....|.....|.....', '+': '.....|..#..|..#..|#####|..#..|..#..|.....', '_': '.....|.....|.....|.....|.....|.....|.....|#####',
+  '/': '....#|...#.|...#.|..#..|.#...|.#...|#....', '[': '###|#..|#..|#..|#..|#..|###', ']': '###|..#|..#|..#|..#|..#|###', '(': '..#|.#.|#..|#..|#..|.#.|..#', ')': '#..|.#.|..#|..#|..#|.#.|#..',
+  "'": '#|#|.|.|.|.|.', '*': '.....|.....|#.#.#|.###.|#.#.#|.....|.....', '#': '.#.#.|.#.#.|#####|.#.#.|#####|.#.#.|.#.#.', '<': '...#|..#.|.#..|#...|.#..|..#.|...#', '>': '#...|.#..|..#.|...#|..#.|.#..|#...',
+  '=': '.....|.....|#####|.....|.....|#####|.....', '|': '#|#|#|#|#|#|#', '&': '.##..|#..#.|.##..|.##.#|#..#.|#..#.|.##.#',
+};
+const ZNAKI5 = { // znaki wspólne dla czcionek 5 px
+  ' ': '..|..|..|..|..', '!': '#|#|#|.|#', '?': '##.|..#|.#.|...|.#.', '.': '.|.|.|.|#', ',': '.|.|.|.|#|#', ':': '.|#|.|#|.', '-': '...|...|###|...|...', '+': '...|.#.|###|.#.|...',
+  '_': '...|...|...|...|...|###', '/': '..#|..#|.#.|#..|#..', '[': '##|#.|#.|#.|##', ']': '##|.#|.#|.#|##', '(': '.#|#.|#.|#.|.#', ')': '#.|.#|.#|.#|#.', "'": '#|#|.|.|.', '*': '...|#.#|.#.|#.#|...',
+  '#': '.#.#.|#####|.#.#.|#####|.#.#.', '<': '..#|.#.|#..|.#.|..#', '>': '#..|.#.|..#|.#.|#..', '=': '...|###|...|###|...', '|': '#|#|#|#|#', '&': '.#..|#.#.|.#.#|#.#.|.#.#',
+};
+// Klasyczna: 5×7 jak czat gry, z małymi literami
+const KLASYCZNA = zbuduj({
+  ...ZNAKI7,
+  A: '.###.|#...#|#...#|#####|#...#|#...#|#...#', B: '####.|#...#|#...#|####.|#...#|#...#|####.', C: '.###.|#...#|#....|#....|#....|#...#|.###.',
+  D: '####.|#...#|#...#|#...#|#...#|#...#|####.', E: '#####|#....|#....|####.|#....|#....|#####', F: '#####|#....|#....|####.|#....|#....|#....',
+  G: '.####|#....|#....|#..##|#...#|#...#|.####', H: '#...#|#...#|#...#|#####|#...#|#...#|#...#', I: '###|.#.|.#.|.#.|.#.|.#.|###',
+  J: '....#|....#|....#|....#|....#|#...#|.###.', K: '#...#|#..#.|#.#..|##...|#.#..|#..#.|#...#', L: '#....|#....|#....|#....|#....|#....|#####',
+  M: '#...#|##.##|#.#.#|#...#|#...#|#...#|#...#', N: '#...#|##..#|#.#.#|#..##|#...#|#...#|#...#', O: '.###.|#...#|#...#|#...#|#...#|#...#|.###.',
+  P: '####.|#...#|#...#|####.|#....|#....|#....', Q: '.###.|#...#|#...#|#...#|#.#.#|#..#.|.##.#', R: '####.|#...#|#...#|####.|#.#..|#..#.|#...#',
+  S: '.####|#....|#....|.###.|....#|....#|####.', T: '#####|..#..|..#..|..#..|..#..|..#..|..#..', U: '#...#|#...#|#...#|#...#|#...#|#...#|.###.',
+  V: '#...#|#...#|#...#|#...#|#...#|.#.#.|..#..', W: '#...#|#...#|#...#|#...#|#.#.#|##.##|#...#', X: '#...#|#...#|.#.#.|..#..|.#.#.|#...#|#...#',
+  Y: '#...#|#...#|.#.#.|..#..|..#..|..#..|..#..', Z: '#####|....#|...#.|..#..|.#...|#....|#####',
+  a: '.....|.....|.###.|....#|.####|#...#|.####', b: '#....|#....|#.##.|##..#|#...#|#...#|####.', c: '.....|.....|.###.|#...#|#....|#...#|.###.',
+  d: '....#|....#|.##.#|#..##|#...#|#...#|.####', e: '.....|.....|.###.|#...#|#####|#....|.####', f: '..##|.#..|####|.#..|.#..|.#..|.#..',
+  g: '.....|.....|.####|#...#|#...#|.####|....#|####.', h: '#....|#....|#.##.|##..#|#...#|#...#|#...#', i: '#|.|#|#|#|#|#',
+  j: '....#|.....|....#|....#|....#|#...#|#...#|.###.', k: '#...|#...|#..#|#.#.|##..|#.#.|#..#', l: '#.|#.|#.|#.|#.|#.|.#',
+  m: '.....|.....|##.#.|#.#.#|#.#.#|#...#|#...#', n: '.....|.....|####.|#...#|#...#|#...#|#...#', o: '.....|.....|.###.|#...#|#...#|#...#|.###.',
+  p: '.....|.....|#.##.|##..#|#...#|####.|#....|#....', q: '.....|.....|.##.#|#..##|#...#|.####|....#|....#', r: '.....|.....|#.##.|##..#|#....|#....|#....',
+  s: '.....|.....|.####|#....|.###.|....#|####.', t: '.#.|.#.|###|.#.|.#.|.#.|..#', u: '.....|.....|#...#|#...#|#...#|#...#|.####',
+  v: '.....|.....|#...#|#...#|#...#|.#.#.|..#..', w: '.....|.....|#...#|#...#|#.#.#|#.#.#|.####', x: '.....|.....|#...#|.#.#.|..#..|.#.#.|#...#',
+  y: '.....|.....|#...#|#...#|#...#|.####|....#|####.', z: '.....|.....|#####|...#.|..#..|.#...|#####',
+  0: '.###.|#...#|#..##|#.#.#|##..#|#...#|.###.', 1: '..#..|.##..|..#..|..#..|..#..|..#..|#####', 2: '.###.|#...#|....#|..##.|.#...|#....|#####',
+  3: '.###.|#...#|....#|..##.|....#|#...#|.###.', 4: '...##|..#.#|.#..#|#...#|#####|....#|....#', 5: '#####|#....|####.|....#|....#|#...#|.###.',
+  6: '..##.|.#...|#....|####.|#...#|#...#|.###.', 7: '#####|#...#|....#|...#.|..#..|..#..|..#..', 8: '.###.|#...#|#...#|.###.|#...#|#...#|.###.',
+  9: '.###.|#...#|#...#|.####|....#|...#.|.##..',
+});
+// Mono 5×5: każda litera 5 px szerokości, zaokrąglone rogi
+const MONO = zbuduj({
+  ...ZNAKI5,
+  A: '.###.|#...#|#####|#...#|#...#', B: '####.|#...#|####.|#...#|####.', C: '.####|#....|#....|#....|.####', D: '####.|#...#|#...#|#...#|####.',
+  E: '#####|#....|####.|#....|#####', F: '#####|#....|####.|#....|#....', G: '.####|#....|#..##|#...#|.###.', H: '#...#|#...#|#####|#...#|#...#',
+  I: '.###.|..#..|..#..|..#..|.###.', J: '..###|...#.|...#.|#..#.|.##..', K: '#...#|#..#.|###..|#..#.|#...#', L: '#....|#....|#....|#....|#####',
+  M: '#...#|##.##|#.#.#|#...#|#...#', N: '#...#|##..#|#.#.#|#..##|#...#', O: '.###.|#...#|#...#|#...#|.###.', P: '####.|#...#|####.|#....|#....',
+  Q: '.###.|#...#|#.#.#|#..#.|.##.#', R: '####.|#...#|####.|#..#.|#...#', S: '.####|#....|.###.|....#|####.', T: '#####|..#..|..#..|..#..|..#..',
+  U: '#...#|#...#|#...#|#...#|.###.', V: '#...#|#...#|#...#|.#.#.|..#..', W: '#...#|#...#|#.#.#|##.##|#...#', X: '#...#|.#.#.|..#..|.#.#.|#...#',
+  Y: '#...#|.#.#.|..#..|..#..|..#..', Z: '#####|...#.|..#..|.#...|#####',
+  0: '.###.|#..##|#.#.#|##..#|.###.', 1: '..#..|.##..|..#..|..#..|.###.', 2: '####.|....#|.###.|#....|#####', 3: '####.|....#|.###.|....#|####.', 4: '#..#.|#..#.|#####|...#.|...#.',
+  5: '#####|#....|####.|....#|####.', 6: '.###.|#....|####.|#...#|.###.', 7: '#####|....#|...#.|..#..|..#..', 8: '.###.|#...#|.###.|#...#|.###.', 9: '.###.|#...#|.####|....#|.###.',
+});
+// Kwadratowa 5×5: proste kąty, pełne bloki
+const KWADRAT = zbuduj({
+  ...ZNAKI5,
+  A: '#####|#...#|#####|#...#|#...#', B: '####.|#...#|#####|#...#|#####', C: '#####|#....|#....|#....|#####', D: '####.|#...#|#...#|#...#|####.',
+  E: '#####|#....|####.|#....|#####', F: '#####|#....|####.|#....|#....', G: '#####|#....|#.###|#...#|#####', H: '#...#|#...#|#####|#...#|#...#',
+  I: '#####|..#..|..#..|..#..|#####', J: '....#|....#|....#|#...#|#####', K: '#...#|#..#.|####.|#...#|#...#', L: '#....|#....|#....|#....|#####',
+  M: '#####|#.#.#|#.#.#|#...#|#...#', N: '#...#|##..#|#.#.#|#..##|#...#', O: '#####|#...#|#...#|#...#|#####', P: '#####|#...#|#####|#....|#....',
+  Q: '#####|#...#|#...#|#..#.|###.#', R: '#####|#...#|####.|#...#|#...#', S: '#####|#....|#####|....#|#####', T: '#####|..#..|..#..|..#..|..#..',
+  U: '#...#|#...#|#...#|#...#|#####', V: '#...#|#...#|#...#|.#.#.|..#..', W: '#...#|#...#|#.#.#|#.#.#|#####', X: '#...#|.#.#.|..#..|.#.#.|#...#',
+  Y: '#...#|#...#|#####|..#..|..#..', Z: '#####|...#.|..#..|.#...|#####',
+  0: '#####|#..##|#.#.#|##..#|#####', 1: '..#..|.##..|..#..|..#..|#####', 2: '#####|....#|#####|#....|#####', 3: '#####|....#|.####|....#|#####', 4: '#...#|#...#|#####|....#|....#',
+  5: '#####|#....|#####|....#|#####', 6: '#####|#....|#####|#...#|#####', 7: '#####|....#|...#.|..#..|..#..', 8: '#####|#...#|#####|#...#|#####', 9: '#####|#...#|#####|....#|#####',
+});
+// Średnia 4×5: węższe litery, M i W na 5
+const SREDNIA = zbuduj({
+  ...ZNAKI5,
+  A: '.##.|#..#|####|#..#|#..#', B: '###.|#..#|###.|#..#|###.', C: '.###|#...|#...|#...|.###', D: '###.|#..#|#..#|#..#|###.',
+  E: '####|#...|###.|#...|####', F: '####|#...|###.|#...|#...', G: '.###|#...|#.##|#..#|.###', H: '#..#|#..#|####|#..#|#..#',
+  I: '###|.#.|.#.|.#.|###', J: '...#|...#|...#|#..#|.##.', K: '#..#|#.#.|##..|#.#.|#..#', L: '#...|#...|#...|#...|####',
+  M: '#...#|##.##|#.#.#|#...#|#...#', N: '#..#|##.#|#.##|#..#|#..#', O: '.##.|#..#|#..#|#..#|.##.', P: '###.|#..#|###.|#...|#...',
+  Q: '.##.|#..#|#..#|#.#.|.#.#', R: '###.|#..#|###.|#.#.|#..#', S: '.###|#...|.##.|...#|###.', T: '###|.#.|.#.|.#.|.#.',
+  U: '#..#|#..#|#..#|#..#|.##.', V: '#..#|#..#|#..#|.##.|.##.', W: '#...#|#...#|#.#.#|##.##|#...#', X: '#..#|#..#|.##.|#..#|#..#',
+  Y: '#.#|#.#|.#.|.#.|.#.', Z: '####|...#|.##.|#...|####',
+  0: '.##.|#.##|##.#|#..#|.##.', 1: '.#.|##.|.#.|.#.|###', 2: '###.|...#|.##.|#...|####', 3: '###.|...#|.##.|...#|###.', 4: '#..#|#..#|####|...#|...#',
+  5: '####|#...|###.|...#|###.', 6: '.##.|#...|###.|#..#|.##.', 7: '####|...#|..#.|.#..|.#..', 8: '.##.|#..#|.##.|#..#|.##.', 9: '.##.|#..#|.###|...#|.##.',
+});
+// Gruba: grube kreski, jak w generatorze napisów pikselowych
+const GRUBA = zbuduj({
+  ...ZNAKI7,
+  A: '.#####.|#######|##...##|#######|#######|##...##|##...##', B: '######.|#######|##...##|######.|##...##|#######|######.', C: '.######|#######|##.....|##.....|##.....|#######|.######',
+  D: '######.|#######|##...##|##...##|##...##|#######|######.', E: '#######|#######|##.....|######.|##.....|#######|#######', F: '#######|#######|##.....|######.|##.....|##.....|##.....',
+  G: '.######|#######|##.....|##.####|##...##|#######|.#####.', H: '##...##|##...##|##...##|#######|##...##|##...##|##...##', I: '###|###|###|###|###|###|###',
+  J: '.....##|.....##|.....##|.....##|##...##|#######|.#####.', K: '##..###|##.###.|#####..|####...|#####..|##.###.|##..###', L: '##.....|##.....|##.....|##.....|##.....|#######|#######',
+  M: '##...##|###.###|#######|#######|##.#.##|##...##|##...##', N: '##...##|###..##|####.##|#######|##.####|##..###|##...##', O: '.#####.|#######|##...##|##...##|##...##|#######|.#####.',
+  P: '######.|#######|##...##|#######|######.|##.....|##.....', Q: '.#####.|#######|##...##|##...##|##.####|#######|.######', R: '######.|#######|##...##|######.|##.###.|##..###|##...##',
+  S: '.######|#######|###....|.#####.|....###|#######|######.', T: '#######|#######|..###..|..###..|..###..|..###..|..###..', U: '##...##|##...##|##...##|##...##|##...##|#######|.#####.',
+  V: '##...##|##...##|##...##|##...##|###.###|.#####.|..###..', W: '##...##|##...##|##...##|##.#.##|#######|###.###|##...##', X: '##...##|###.###|.#####.|..###..|.#####.|###.###|##...##',
+  Y: '##...##|##...##|###.###|.#####.|..###..|..###..|..###..', Z: '#######|#######|....###|..###..|###....|#######|#######',
+  0: '.#####.|#######|##..###|##.#.##|###..##|#######|.#####.', 1: '.###|####|.###|.###|.###|.###|.###', 2: '.#####.|#######|....###|.#####.|###....|#######|#######',
+  3: '######.|#######|....###|..####.|....###|#######|######.', 4: '##...##|##...##|#######|#######|.....##|.....##|.....##', 5: '#######|#######|##.....|######.|.....##|#######|######.',
+  6: '.######|#######|##.....|######.|##...##|#######|.#####.', 7: '#######|#######|....###|...###.|..###..|..###..|..###..', 8: '.#####.|##...##|#######|.#####.|##...##|#######|.#####.',
+  9: '.#####.|##...##|#######|.######|.....##|#######|######.', '!': '###|###|###|###|...|###|###', '.': '...|...|...|...|...|###|###', '-': '....|....|####|####|....|....|....', ' ': '....|....|....|....|....|....|....',
+});
+// Wąska 3×5
+const WASKA = zbuduj({
+  ...ZNAKI5,
+  A: '.#.|#.#|###|#.#|#.#', B: '##.|#.#|##.|#.#|##.', C: '.##|#..|#..|#..|.##', D: '##.|#.#|#.#|#.#|##.', E: '###|#..|##.|#..|###', F: '###|#..|##.|#..|#..',
+  G: '.##|#..|#.#|#.#|.##', H: '#.#|#.#|###|#.#|#.#', I: '###|.#.|.#.|.#.|###', J: '..#|..#|..#|#.#|.#.', K: '#.#|#.#|##.|#.#|#.#', L: '#..|#..|#..|#..|###',
+  M: '#...#|##.##|#.#.#|#...#|#...#', N: '#..#|##.#|#.##|#..#|#..#', O: '.#.|#.#|#.#|#.#|.#.', P: '##.|#.#|##.|#..|#..', Q: '.#.|#.#|#.#|##.|.##', R: '##.|#.#|##.|#.#|#.#',
+  S: '.##|#..|.#.|..#|##.', T: '###|.#.|.#.|.#.|.#.', U: '#.#|#.#|#.#|#.#|###', V: '#.#|#.#|#.#|#.#|.#.', W: '#...#|#...#|#.#.#|##.##|#...#', X: '#.#|#.#|.#.|#.#|#.#',
+  Y: '#.#|#.#|.#.|.#.|.#.', Z: '###|..#|.#.|#..|###',
+  0: '###|#.#|#.#|#.#|###', 1: '.#.|##.|.#.|.#.|###', 2: '##.|..#|.#.|#..|###', 3: '##.|..#|.#.|..#|##.', 4: '#.#|#.#|###|..#|..#',
+  5: '###|#..|##.|..#|##.', 6: '.##|#..|###|#.#|###', 7: '###|..#|.#.|.#.|.#.', 8: '###|#.#|###|#.#|###', 9: '###|#.#|###|..#|##.',
+});
+const FONTY = {
+  klasyczna: { nazwa: 'Klasyczna 5×7', gl: KLASYCZNA, cap: 7 },
+  mono: { nazwa: 'Mono 5×5', gl: MONO, cap: 5, duze: true },
+  kwadratowa: { nazwa: 'Kwadratowa 5×5', gl: KWADRAT, cap: 5, duze: true },
+  srednia: { nazwa: 'Średnia 4×5', gl: SREDNIA, cap: 5, duze: true },
+  waska: { nazwa: 'Wąska 3×5', gl: WASKA, cap: 5, duze: true },
+  gruba: { nazwa: 'Gruba 7×7', gl: GRUBA, cap: 7, duze: true },
+};
+
+// ==================================================================== napis
+const CIENIE = { brak: null, p: [1, 0], d: [0, 1], pd: [1, 1], g: [0, -1], l: [-1, 0] };
+// maska liter z marginesem M (na obrys i cień); capTop–capBot: wiersze wersalików; polskie litery bez ogonków (ż → z)
+function maskaNapisu(text, F, bold, odstep, M) {
+  const bezOgonkow = text.replace(/ł/g, 'l').replace(/Ł/g, 'L').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const gl = [...(bezOgonkow.trim() || ' ')].map(ch => F.gl[F.duze ? ch.toUpperCase() : ch] || F.gl[ch.toUpperCase()]).filter(Boolean);
+  if (!gl.length) gl.push(F.gl[' ']);
+  const adv = g => g.r[0].length + (bold ? 1 : 0) + odstep;
+  const w = Math.max(1, gl.reduce((s, g) => s + adv(g), -odstep));
+  const t0 = Math.min(0, ...gl.map(g => g.t)), t1 = Math.max(F.cap, ...gl.map(g => g.t + g.r.length));
+  const m = new Mask(w + M * 2, t1 - t0 + M * 2);
+  let X = M;
+  for (const g of gl) {
+    g.r.forEach((row, j) => [...row].forEach((c, i) => {
+      if (c !== '#') return;
+      m.set(X + i, M + g.t - t0 + j);
+      if (bold) m.set(X + i + 1, M + g.t - t0 + j);
+    }));
+    X += adv(g);
+  }
+  return { m, capTop: M - t0, capBot: M - t0 + F.cap - 1 };
+}
+/*
+ * Warstwa z maską liter albo ikony: cień, obrys i kolory. top–bot i x0–x1: pole znaków z obrysem (bez cienia),
+ * po nim centrujemy; nad / pod / lewo / prawo: ile cień i znaki (np. g, p, y) wystają poza nie, mieści się w odstępie.
+ */
+function warstwa(d, tm, capTop, capBot, f) {
+  const k = d.obrysN, s = CIENIE[d.cienN];
+  // obrys: pierwszy pierścień z rogami (zwarta, pełna obwódka), dalej na zmianę
+  const pogrub = (m, n) => { let o = m; for (let i = 0; i < n; i++) o = o.rozszerz(i % 2 === 0); return o; };
+  let cien = new Mask(tm.w, tm.h), obrys;
+  if (d.obrysCien && s) { cien = tm.przesun(s).bez(tm); const baza = tm.lub(cien); obrys = pogrub(baza, k).bez(baza); }
+  else { obrys = pogrub(tm, k).bez(tm); const grupa = tm.lub(obrys); if (s) cien = grupa.przesun(s).bez(grupa); }
+  const pc = new PC(tm.w, tm.h), tb = tm.granice() || { x0: 0, x1: tm.w - 1 }, t = kierunek(d.nKier, tb.x0, capTop, tb.x1, capBot);
+  for (const [m, c] of d.obrysCien ? [[obrys, d.obrysNKolor], [cien, d.cienNKolor]] : [[cien, d.cienNKolor], [obrys, d.obrysNKolor]]) m.kazdy((x, y) => pc.px(x, y, c));
+  tm.kazdy((x, y) => pc.px(x, y, css(f.kolor(t(x, y)), f.a)));
+  const top = capTop - k, bot = capBot + k, bez = { x0: tb.x0, x1: tb.x0, y0: top, y1: bot };
+  const b = tm.lub(obrys).lub(cien).granice() || bez, pole = (d.obrysCien ? tm.lub(cien) : tm).lub(obrys).granice() || bez;
+  return { c: pc.c, x0: pole.x0, x1: pole.x1, top, bot, capTop, lewo: pole.x0 - b.x0, prawo: b.x1 - pole.x1, nad: Math.max(0, top - b.y0), pod: Math.max(0, b.y1 - bot) };
+}
+function warstwaNapisu(d) {
+  const { m, capTop, capBot } = maskaNapisu(d.text, FONTY[d.font] || FONTY.klasyczna, d.bold, d.odstep, d.obrysN + 2);
+  return warstwa(d, m, capTop, capBot, farby(d, 'n'));
+}
+// ikona 5×5 (wbudowana albo narysowana) jak napis; wgrany obrazek bez zmian
+function warstwaIkony(d) {
+  if (d.icon === 'wgrana') return wgranaC && { c: wgranaC, x0: 0, x1: wgranaC.width - 1, top: 0, bot: wgranaC.height - 1, lewo: 0, prawo: 0, nad: 0, pod: 0 };
+  const rz = d.icon === 'wlasna' ? (d.wlasna.includes('1') ? wlasneRzedy(d.wlasna) : null) : IKONY[d.icon]?.[1].split('|');
+  if (!rz) return null;
+  const M = d.obrysN + 2, m = new Mask(5 + M * 2, 5 + M * 2), c = rgb(d.iconColor);
+  rz.forEach((r, y) => [...r].forEach((v, x) => v === '#' && m.set(M + x, M + y)));
+  return warstwa(d, m, M, M + 4, { a: 1, kolor: () => c });
+}
+
+const razy = (c, k) => c.map(v => v * k); // ciemniejszy odcień tego samego koloru (nie szarzeje)
+// wypukłość płytki: kolor tła w punkcie (x, y); P.pol: pierwszy wiersz dolnej połowy, P.brzeg: piksel przy krawędzi wnętrza
+const WYPUKLOSC = {
+  plaskie: c => c,
+  klocek: (c, x, y, P) => (y < P.pol ? c : razy(c, 0.8)), // ciemniejsza dolna połowa
+  // ramka wnętrza jasna u góry, ciemna u dołu; dolna połowa ciemniejsza
+  fazka: (c, x, y, P) => (P.brzeg(x, y) ? (y < P.pol ? mieszaj(c, BI, 0.32) : razy(c, 0.5)) : y < P.pol ? c : razy(c, 0.74)),
+  polysk: (c, x, y, P) => (P.blysk(x, y) ? mieszaj(c, BI, 0.62) : WYPUKLOSC.fazka(c, x, y, P)), // plus błysk w lewym górnym rogu
+};
+const WYPUKLOSCI = [['plaskie', 'Płaska'], ['klocek', 'Klocek'], ['fazka', 'Fazka'], ['polysk', 'Połysk']];
+const RAMKA = ['fazka', 'polysk']; // style z ramką wnętrza: odsuwa treść o 1 px
+/*
+ * Płytka tła: `ob` pierścieni obramowania, w środku kolory tła cieniowane według `styl`
+ * (liczone od krawędzi wnętrza, więc idą za kształtem).
+ */
+function rysujPlyte(pc, ox, oy, m, P) {
+  let inn = m;
+  for (let i = 0; i < P.ob; i++) inn = inn.wnetrze();
+  const b = inn.granice() || { x0: 0, y0: 0, x1: m.w - 1, y1: m.h - 1 }, t = kierunek(P.kier, b.x0, b.y0, b.x1, b.y1);
+  let xl = b.x0;
+  while (xl <= b.x1 && !inn.get(xl, b.y0 + 1)) xl++;
+  const Q = {
+    pol: b.y0 + Math.floor((b.y1 - b.y0 + 1) / 2),
+    brzeg: (x, y) => !inn.get(x, y - 1) || !inn.get(x, y + 1) || !inn.get(x - 1, y) || !inn.get(x + 1, y),
+    blysk: (x, y) => y === b.y0 + 1 && x >= xl + 2 && x <= xl + 4,
+  }, cien = WYPUKLOSC[P.styl] || WYPUKLOSC.plaskie;
+  m.kazdy((x, y) => {
+    if (!inn.get(x, y)) return pc.px(ox + x, oy + y, P.obKolor);
+    let c = P.kolor(t(x, y));
+    pc.px(ox + x, oy + y, css(cien(c, x, y, Q), P.a));
+  });
+}
+
+// ==================================================================== prefix w rozmiarze 1:1 (1 px = 1 px w grze)
+const KSZTALTY = [['prostokat', 'Prostokąt'], ['kapsula', 'Kapsuła'], ['szesciokat', 'Sześciokąt'], ['wstega', 'Wstęga']];
+// płytka tła pod treścią cw × ch, którą rysuje `tresc`; nad / pod: ile treść wystaje ponad i pod pole liter
+function plyta(d, cw, ch, nad, pod, tresc, pl, pr, przegroda, kwadrat) {
+  const rm = RAMKA.includes(d.wypuklosc) ? 1 : 0, ob = d.obrysT;
+  const pt = (d.osobno ? d.padT : d.padY) + rm, pb = (d.osobno ? d.padB : d.padY) + rm;
+  pl += rm; pr += rm;
+    const cy0 = ob + Math.max(pt, nad), PH = cy0 + ch + Math.max(pb, pod) + ob;
+  // kształt nie wchodzi na treść: odsuwamy ją o największe wcięcie w jej wierszach
+  const wiecej = f => { let e = 0; for (let j = cy0; j < cy0 + ch; j++) e = Math.max(e, f(j)); return e; };
+  let L, R, eL, eR;
+  for (let rg = d.rogi; ; rg--) { // kwadrat: za duże zaokrąglenie poszerzyłoby klocek, więc je zmniejszamy
+    [L, R] = BOKI[d.ksztalt](PH, profil(rg, d.sciete)); eL = wiecej(L); eR = wiecej(R);
+    if (!kwadrat || rg <= 0 || PH - (eL + ob + cw + ob + eR) >= pl + pr) break;
+  }
+  if (kwadrat) { // szerokość równa wysokości: resztę miejsca dzielimy na odstęp z lewej i z prawej
+    const r = PH - (eL + ob + cw + ob + eR);
+    if (r >= pl + pr) { pl = Math.floor(r / 2); pr = r - pl; }
+  }
+  const PW = eL + ob + pl + cw + pr + ob + eR, ksztalt = Mask.rows(PW, PH, L, R);
+  const ogon = d.ksztalt === 'wstega' ? 7 : 0, spad = ogon ? 3 : 0, m = 1; // m: miejsce na cień tła
+  const px0 = m + (ogon ? ogon - 2 : 0), pc = new PC(PW + (ogon ? ogon - 2 : 0) * 2 + m * 2, PH + spad + m * 2);
+  const f = farby(d, 't'), P = { ob, obKolor: d.obrysTKolor, styl: d.wypuklosc, kolor: f.kolor, a: f.a, kier: d.tKier };
+  const cala = new Mask(pc.w, pc.h).wklej(ksztalt, px0, m);
+  let konce = [];
+  const kh = PH, ky = m + spad; // końce wstęgi: wysokie jak płytka, przesunięte w dół o `spad`
+  if (ogon) { // rozcięte końce wstęgi za płytką
+    const mid = (kh - 1) / 2, wc = j => Math.max(0, 3 - Math.abs(j - mid));
+    konce = [[Mask.rows(ogon + 2, kh, wc, () => 0), m, 0], [Mask.rows(ogon + 2, kh, () => 0, wc), px0 + PW - 4, 1]];
+    for (const [k, x] of konce) cala.wklej(k, x, ky);
+  }
+  const s = CIENIE[d.cienT];
+  if (s) cala.przesun(s).bez(cala).kazdy((x, y) => pc.px(x, y, d.cienTKolor));
+  for (const [k, x, t] of konce) { const c = razy(f.kolor(t), 0.7); rysujPlyte(pc, x, ky, k, { ...P, styl: 'plaskie', kolor: () => c }); }
+  rysujPlyte(pc, px0, m, ksztalt, P);
+  if (przegroda != null) pc.rect(px0 + eL + ob + pl + przegroda, m + ob + rm, 1, PH - (ob + rm) * 2, d.obrysTKolor); // kreska między ikoną a napisem
+  tresc(pc, px0 + eL + ob + pl, m + cy0);
+  return pc.c;
+}
+const KLOCKI = ['prostokat', 'kapsula', 'szesciokat']; // kształty, w których ikona może mieć własny klocek
+function prefix(d) {
+  const T = warstwaNapisu(d), I = warstwaIkony(d), W = [T, I].filter(Boolean);
+  const wys = L => L.bot - L.top + 1, szer = L => L.x1 - L.x0 + 1;
+  const ch = Math.max(...W.map(wys)), dy = L => Math.floor((ch - wys(L)) / 2);
+  const nad = Math.max(0, ...W.map(L => L.nad - dy(L))), pod = Math.max(0, ...W.map(L => L.pod - (ch - wys(L) - dy(L))));
+  // warstwa w polu wysokości ch od (x, y), wyśrodkowana w pionie
+  const rys = L => (pc, x, y) => pc.draw(L.c, x - L.x0, y + dy(L) - L.top);
+  const [pl, pr] = d.osobno ? [d.padL, d.padR] : [d.padX, d.padX];
+  if (I && d.ikonaOsobno && KLOCKI.includes(d.ksztalt)) { // ikona w swoim kwadratowym klocku, 1 px przerwy przed napisem
+    const p = Math.min(pl, pr, d.osobno ? d.padT : d.padY);
+    // kapsuła i sześciokąt mają wcięte boki, więc ich klocek ikony to kwadrat z zaokrąglonymi albo ściętymi rogami
+    const kw = { kapsula: { ksztalt: 'prostokat', rogi: Math.max(2, d.rogi) }, szesciokat: { ksztalt: 'prostokat', rogi: 2, sciete: true } }[d.ksztalt];
+    const a = plyta({ ...d, ...kw }, szer(I), ch, nad, pod, rys(I), Math.max(p, I.lewo), Math.max(p, I.prawo), null, true);
+    const b = plyta(d, szer(T), ch, nad, pod, rys(T), Math.max(pl, T.lewo), Math.max(pr, T.prawo));
+    const pc = new PC(a.width + b.width - 1, Math.max(a.height, b.height));
+    pc.draw(a, 0, 0); pc.draw(b, a.width - 1, 0);
+    return przytnij(pc.c);
+  }
+  // ikona w tej samej płytce: 2 px, kreska, 2 px przed napisem
+  const iw = I ? szer(I) + 5 : 0, oba = (pc, x, y) => { if (I) rys(I)(pc, x, y); rys(T)(pc, x + iw, y); };
+  return przytnij(plyta(d, iw + szer(T), ch, nad, pod, oba, Math.max(pl, (I || T).lewo), Math.max(pr, T.prawo), I ? szer(I) + 2 : null));
+}
+
+// ==================================================================== stan
+const $ = s => document.querySelector(s);
+const KLUCZ = 'afto-prefix-v7';
+const D = {
+  text: 'ADMIN', font: 'mono', bold: false, odstep: 1,
+  nTyp: 'jeden', nKolor: '#ffffff', nKolory: ['#ffffff', '#ffd23f', '#ff8a7a', '#c9b8ff', '#9be8ff'], nIle: 2, nKier: 'pion', nTwarde: false, nKrycie: 100,
+  cienN: 'pd', cienNKolor: '#7b1414', obrysN: 0, obrysNKolor: '#2d0707', obrysCien: false,
+  ksztalt: 'prostokat', rogi: 0, osobno: false, padX: 1, padY: 1, padL: 4, padR: 4, padT: 1, padB: 1,
+  tTyp: 'jeden', tKolor: '#e02424', tKolory: ['#e02424', '#f97316', '#fde047', '#22c55e', '#3b82f6'], tIle: 2, tKier: 'poziom', tTwarde: false, tKrycie: 100,
+  obrysT: 1, obrysTKolor: '#7b1414', wypuklosc: 'klocek', cienT: 'brak', cienTKolor: '#000000',
+  icon: 'none', ikonaOsobno: true, iconColor: '#ffffff', wlasna: '0'.repeat(25), wgrana: '', skala: '8',
+};
+// suwaki: [od, do, krok]
+const ZAKRESY = {
+  odstep: [0, 4], obrysN: [0, 3], rogi: [0, 5], padX: [0, 12], padY: [0, 8], padL: [0, 12], padR: [0, 12], padT: [0, 8], padB: [0, 8],
+  nIle: [2, 5], tIle: [2, 5], nKrycie: [0, 100, 5], tKrycie: [0, 100, 5], obrysT: [0, 3],
+};
+const TYPY = [['jeden', 'Jeden kolor'], ['gradient', 'Gradient'], ['tecza', 'Tęcza']];
+const KIERUNKI = [['poziom', '→', 'Poziomo'], ['pion', '↓', 'Pionowo'], ['ukos', '↘', 'Ukośnie w dół'], ['ukos2', '↗', 'Ukośnie w górę'], ['srodek', '◎', 'Od środka']];
+const POZYCJE = [['brak', 'Brak'], ['p', '→', 'W prawo'], ['d', '↓', 'W dół'], ['pd', '↘', 'W prawo i w dół'], ['g', '↑', 'W górę'], ['l', '←', 'W lewo']];
+const WYBORY = {
+  font: Object.keys(FONTY), ksztalt: KSZTALTY.map(k => k[0]), nTyp: TYPY.map(t => t[0]), tTyp: TYPY.map(t => t[0]), nKier: KIERUNKI.map(k => k[0]), tKier: KIERUNKI.map(k => k[0]),
+  cienN: Object.keys(CIENIE), cienT: Object.keys(CIENIE), wypuklosc: WYPUKLOSCI.map(w => w[0]), skala: ['1', '2', '4', '8', '16', '32'],
+};
+const PROBKI = {
+  tKolor: ['#e02424', '#f97316', '#f5b301', '#fde047', '#84cc16', '#22c55e', '#14b8a6', '#22d3ee', '#3b82f6', '#6366f1', '#a855f7', '#ec4899', '#f4f4f5', '#71717a', '#27272a', '#92400e'],
+  nKolor: ['#ffffff', '#fff3c4', '#ffd23f', '#ff8a7a', '#ff8ae0', '#c9b8ff', '#9be8ff', '#8dffa6', '#27272a'],
+};
+PROBKI.iconColor = [...PROBKI.nKolor, '#e0383b', '#f0a23b', '#2fb45a', '#3a78e6', '#8b6cff'];
+
+// zapis z przeglądarki: tylko znane klucze, poprawne typy, liczby w zakresie
+let S = { ...D };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KLUCZ) || '{}')); } catch (e) {}
+const HEX = /^#[0-9a-f]{6}$/i;
+for (const k of Object.keys(S)) if (!(k in D)) delete S[k];
+for (const [k, d] of Object.entries(D)) {
+  const v = S[k];
+  if (Array.isArray(d)) { if (!Array.isArray(v) || v.length !== d.length || !v.every(c => HEX.test(c))) S[k] = [...d]; }
+  else if (typeof v !== typeof d || (typeof d === 'number' && !Number.isFinite(v))) S[k] = d;
+  else if (ZAKRESY[k]) S[k] = Math.min(ZAKRESY[k][1], Math.max(ZAKRESY[k][0], Math.round(v)));
+  else if (WYBORY[k] && !WYBORY[k].includes(v)) S[k] = d;
+  else if (HEX.test(d) && !HEX.test(v)) S[k] = d;
+}
+if (!/^[01]{25}$/.test(S.wlasna)) S.wlasna = D.wlasna;
+if (!S.wgrana.startsWith('data:image/png;base64,')) S.wgrana = '';
+let obraz = null, wgranaC = null; // ostatni prefix 1:1, wgrany obrazek
+
+// ==================================================================== panel
+const suwak = (k, nazwa, jedn = ' px') => {
+  const [a, b, st = 1] = ZAKRESY[k];
+  return `<div class="suw"><div class="g"><label for="s-${k}">${nazwa}</label><b data-w="${k}" data-jedn="${jedn}"></b></div><input type="range" id="s-${k}" data-k="${k}" min="${a}" max="${b}" step="${st}"></div>`;
+};
+const kolorPole = (k, nazwa, i) => {
+  const id = 'c-' + k + (i ?? '');
+  return `<div class="hexrow"><label class="hexk"><input type="color" id="${id}" data-k="${k}"${i == null ? '' : ` data-i="${i}"`} aria-label="${nazwa}"></label><b>#</b><input class="hex" data-for="${id}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="${nazwa} w HEX"></div>`;
+};
+const seg = (k, opcje, kl = '') => `<div class="seg${kl}" data-k="${k}">${opcje.map(([v, n, t]) => `<button type="button" data-v="${v}"${t ? ` title="${t}" aria-label="${t}"` : ''}>${n}</button>`).join('')}</div>`;
+const pole = (k, nazwa, kl = '') => `<label class="ch${kl}"><input type="checkbox" data-k="${k}"> ${nazwa}</label>`;
+const tyt = n => `<div class="tyt">${n}</div>`;
+// kolory warstwy: jeden, gradient (2–5 kolorów) albo tęcza; kierunek, twarde przejścia, krycie
+const edytor = (p, nazwa) => `<div class="grupa">
+  ${seg(p + 'Typ', TYPY)}
+  <div class="karta" data-gdy="${p}Typ=jeden"><div class="probki" data-k="${p}Kolor"></div>${kolorPole(p + 'Kolor', nazwa)}</div>
+  <div class="karta" data-gdy="${p}Typ=gradient">${suwak(p + 'Ile', 'Ilość kolorów', '')}${[0, 1, 2, 3, 4].map(i => `<div${i > 1 ? ` data-gdy="${p}Ile>${i}"` : ''}>${kolorPole(p + 'Kolory', `${nazwa} ${i + 1}`, i)}</div>`).join('')}</div>
+  <div class="karta" data-gdy="${p}Typ!=jeden"><div class="etyk"><span>Kierunek</span>${seg(p + 'Kier', KIERUNKI, ' strzalki')}</div>${pole(p + 'Twarde', 'Twarde przejścia, bez mieszania')}</div>
+  <div class="karta suwaki">${suwak(p + 'Krycie', 'Krycie', '%')}</div>
+</div>`;
+
+$('#z-napis').innerHTML = `
+  <div class="pole"><input id="tekst" data-k="text" type="text" maxlength="18" autocomplete="off" spellcheck="false" placeholder="np. ADMIN" aria-label="Nazwa rangi"></div>
+  ${tyt('Czcionka')}
+  <div class="wybor"><button type="button" class="wyb-btn" aria-haspopup="listbox" aria-expanded="false" aria-label="Czcionka"></button><div class="lista" role="listbox" aria-label="Czcionka"></div></div>
+  <div class="karta suwaki">${pole('bold', 'Pogrubiony tekst')}${suwak('odstep', 'Odstęp liter')}</div>
+  ${tyt('Kolor napisu')}${edytor('n', 'Kolor napisu')}
+  ${tyt('Cień napisu')}${seg('cienN', POZYCJE, ' strzalki')}
+  <div class="karta" data-gdy="cienN!=brak">${kolorPole('cienNKolor', 'Kolor cienia napisu')}</div>
+  ${tyt('Obrys napisu')}<div class="karta suwaki">${suwak('obrysN', 'Grubość')}</div>
+  <div class="karta" data-gdy="obrysN>0">${kolorPole('obrysNKolor', 'Kolor obrysu napisu')}<div data-gdy="cienN!=brak">${pole('obrysCien', 'Obrys obejmuje też cień')}</div></div>`;
+$('#z-tlo').innerHTML = `
+  ${tyt('Kształt')}<div class="kafle" id="ksztalty"></div>
+  <div class="grupa">
+    <div class="grupa" data-gdy="ksztalt=prostokat|wstega">${tyt('Rogi')}<div class="karta suwaki">${suwak('rogi', 'Zaokrąglenie')}</div></div>
+    ${tyt('Odstęp od krawędzi')}
+    <div class="karta suwaki" data-gdy="!osobno">${suwak('padX', 'Poziomo')}${suwak('padY', 'Pionowo')}</div>
+    <div class="karta suwaki" data-gdy="osobno">${suwak('padL', 'Z lewej')}${suwak('padR', 'Z prawej')}${suwak('padT', 'U góry')}${suwak('padB', 'U dołu')}</div>
+    ${pole('osobno', 'Osobno dla każdej krawędzi', ' luzem')}
+    ${tyt('Kolor tła')}${edytor('t', 'Kolor tła')}
+    ${tyt('Obramowanie')}<div class="karta suwaki">${suwak('obrysT', 'Grubość')}</div>
+    <div class="karta" data-gdy="obrysT>0">${kolorPole('obrysTKolor', 'Kolor obramowania')}</div>
+    ${tyt('Wypukłość')}${seg('wypuklosc', WYPUKLOSCI)}
+    ${tyt('Cień tła')}${seg('cienT', POZYCJE, ' strzalki')}
+    <div class="karta" data-gdy="cienT!=brak">${kolorPole('cienTKolor', 'Kolor cienia tła')}</div>
+  </div>`;
+// nazwa czcionki napisana nią samą: białe piksele bez płytki, powiększone o całe piksele ekranu
+function nazwaFontem(v) {
+  const c = przytnij(warstwaNapisu({ text: FONTY[v].nazwa.split(' ')[0], font: v, bold: false, odstep: 1, obrysN: 0, obrysCien: false, cienN: 'brak', cienNKolor: '#000000', nTyp: 'jeden', nKolor: '#ffffff', nKrycie: 100, nKier: 'poziom' }).c);
+  const dpr = devicePixelRatio || 1;
+  c.style.width = c.width * Math.round(3 * dpr) / dpr + 'px';
+  return c;
+}
+const rozmiar = v => `<small>${FONTY[v].nazwa.split(' ')[1]}</small>`;
+$('.lista').innerHTML = Object.entries(FONTY).map(([v, f]) => `<button type="button" role="option" data-fv="${v}" aria-label="${f.nazwa}">${rozmiar(v)}</button>`).join('');
+document.querySelectorAll('[data-fv]').forEach(o => o.prepend(nazwaFontem(o.dataset.fv)));
+$('#ksztalty').innerHTML = KSZTALTY.map(([v, n]) => `<button type="button" class="kafel" data-st="${v}"><canvas></canvas><span>${n}</span></button>`).join('');
+$('#ikony').innerHTML = `<button type="button" class="chip" data-ik="none" aria-label="Bez ikony"><span class="brak"></span></button>` +
+  Object.entries(IKONY).map(([v, [n]]) => `<button type="button" class="chip" data-ik="${v}" title="${n}" aria-label="${n}"><canvas width="5" height="5"></canvas></button>`).join('');
+$('#rys').innerHTML = Array.from({ length: 25 }, (_, i) => `<button type="button" data-px="${i}" aria-label="Piksel ${i % 5 + 1}, ${Math.floor(i / 5) + 1}"></button>`).join('');
+document.querySelectorAll('.probki').forEach(el => { el.innerHTML = PROBKI[el.dataset.k].map(c => `<button type="button" class="probka" data-pk="${c}" style="--c:${c}" aria-label="Kolor ${c}"></button>`).join(''); });
+
+// data-gdy: „k=a|b”, „k!=a”, „k>1”, „k”, „!k”; kilka warunków przez &
+const spelnia = w => w.split('&').every(c => {
+  if (c[0] === '!') return !S[c.slice(1)];
+  const m = c.match(/^(\w+)(!=|=|>)(.+)$/);
+  if (!m) return !!S[c];
+  const [, k, op, v] = m;
+  return op === '>' ? S[k] > +v : v.split('|').includes(String(S[k])) === (op === '=');
+});
+// kafelki jednej grupy w tej samej skali (pełne piksele ekranu, ostro też na retinie)
+function kafle(sel, zmiana) {
+  const bs = [...document.querySelectorAll(sel)], cs = bs.map(b => prefix({ ...S, ...zmiana(b) }));
+  const dpr = devicePixelRatio || 1, k = Math.max(1, Math.min(2 * dpr, Math.floor(140 * dpr / Math.max(...cs.map(c => c.width)))));
+  bs.forEach((b, i) => { cs[i].style.width = cs[i].width * k / dpr + 'px'; b.replaceChild(cs[i], b.firstChild); });
+}
+let ikonyKolor = '';
+function ui() {
+  document.querySelectorAll('[data-k]').forEach(el => {
+    const k = el.dataset.k, v = S[k];
+    if (el.classList.contains('seg')) el.querySelectorAll('button').forEach(b => b.classList.toggle('on', String(v) === b.dataset.v));
+    else if (el.classList.contains('probki')) el.querySelectorAll('[data-pk]').forEach(b => b.classList.toggle('on', b.dataset.pk === v));
+    else if (el.type === 'range') { el.value = v; el.style.setProperty('--p', (v - el.min) / (el.max - el.min) * 100 + '%'); }
+    else if (el.type === 'checkbox') el.checked = v;
+    else if (el.type === 'color') el.value = el.dataset.i == null ? v : v[+el.dataset.i];
+    else if (el !== document.activeElement) el.value = v;
+  });
+  document.querySelectorAll('[data-w]').forEach(el => { el.textContent = S[el.dataset.w] + el.dataset.jedn; });
+  document.querySelectorAll('[data-gdy]').forEach(el => { el.hidden = !spelnia(el.dataset.gdy); });
+  window.kolorSync?.();
+  // kafelki kształtów pokazują wpisany tekst; przycisk listy czcionek pokazuje wybraną
+  const wb = $('.wyb-btn');
+  if (wb.dataset.f !== S.font) { wb.dataset.f = S.font; wb.innerHTML = rozmiar(S.font); wb.prepend(nazwaFontem(S.font)); }
+  document.querySelectorAll('[data-fv]').forEach(o => { const on = o.dataset.fv === S.font; o.classList.toggle('on', on); o.setAttribute('aria-selected', on); });
+  kafle('[data-st]', b => ({ ksztalt: b.dataset.st }));
+  document.querySelectorAll('[data-st]').forEach(b => b.classList.toggle('on', b.dataset.st === S.ksztalt));
+  if (ikonyKolor !== S.iconColor) {
+    ikonyKolor = S.iconColor;
+    document.querySelectorAll('#ikony canvas').forEach(c => { const x = c.getContext('2d'); x.clearRect(0, 0, 5, 5); x.drawImage(ikonaPlaska(IKONY[c.parentElement.dataset.ik][1].split('|'), S.iconColor), 0, 0); });
+  }
+  document.querySelectorAll('[data-ik]').forEach(b => b.classList.toggle('on', b.dataset.ik === S.icon));
+  $('#rys').style.setProperty('--c', S.iconColor);
+  document.querySelectorAll('[data-px]').forEach(b => b.classList.toggle('on', S.wlasna[+b.dataset.px] === '1'));
+  const mala = $('#mala').getContext('2d');
+  mala.clearRect(0, 0, 5, 5);
+  if (S.wlasna.includes('1')) mala.drawImage(ikonaPlaska(wlasneRzedy(S.wlasna), S.iconColor), 0, 0);
+  const wg = $('#wgrana');
+  $('#wgr-pusto').hidden = !!wgranaC; wg.hidden = !wgranaC;
+  if (wgranaC && wg.dataset.src !== S.wgrana) {
+    wg.width = wgranaC.width; wg.height = wgranaC.height; wg.getContext('2d').drawImage(wgranaC, 0, 0); wg.dataset.src = S.wgrana;
+    wg.style.width = wgranaC.width * Math.max(1, Math.floor(40 / Math.max(wgranaC.width, wgranaC.height))) + 'px';
+  }
+}
+
+function rysuj() {
+  obraz = prefix(S);
+  const big = $('#duzy'), szach = $('.szach');
+  big.width = obraz.width; big.height = obraz.height;
+  big.getContext('2d').drawImage(obraz, 0, 0);
+  const aw = szach.clientWidth - 64, ah = szach.clientHeight - 64;
+  const k = Math.max(1, Math.min(10, Math.floor(Math.min(aw / obraz.width, ah / obraz.height))));
+  big.style.width = obraz.width * k + 'px'; big.style.height = obraz.height * k + 'px';
+  $('#wym').textContent = `${obraz.width * S.skala} × ${obraz.height * S.skala} px`;
+}
+
+function zmien(p) {
+  Object.assign(S, p);
+  try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {}
+  rysuj(); ui();
+}
+const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
+const nazwaPliku = () => (S.text.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'prefix') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
+const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
+// obramowanie, obrys i cień napisu dobrane do tła (przy tęczy ciemne neutralne); można je potem zmienić
+// odcienie to ten sam kolor przemnożony, więc nie szarzeją; przy ramce wnętrza obramowanie ciemniejsze
+const naHex = a => '#' + a.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
+const jasne = r => r[0] * 0.299 + r[1] * 0.587 + r[2] * 0.114 > 170; // na jasnym tle napis ciemny
+function dopasuj(c, styl = S.wypuklosc) {
+  if (!c) return { obrysTKolor: '#1c1828', obrysNKolor: '#1c1828', cienNKolor: '#2d2640', nKolor: '#ffffff', iconColor: '#ffffff' };
+  const r = rgb(c), h = k => naHex(razy(r, k));
+  // z ramką: napis prawie biały w odcieniu tła z ciemnym obrysem, ikona jaśniejsza
+  if (RAMKA.includes(styl)) return { obrysTKolor: h(0.26), obrysNKolor: h(0.2), cienNKolor: h(0.2), nKolor: naHex(mieszaj(r, BI, 0.88)), iconColor: naHex(mieszaj(r, BI, 0.62)) };
+  const n = jasne(r) ? '#27272a' : '#ffffff';
+  return { obrysTKolor: h(0.55), obrysNKolor: h(0.2), cienNKolor: h(jasne(r) ? 0.78 : 0.55), nKolor: n, iconColor: n };
+}
+const tekstStylu = styl => (RAMKA.includes(styl) ? { cienN: 'brak', obrysN: 1 } : { cienN: 'pd', obrysN: 0 });
+const bazaTla = () => ({ jeden: S.tKolor, gradient: S.tKolory[0] })[S.tTyp];
+
+// suwaki, pola wyboru, kolory i tekst: data-k to klucz w stanie
+document.addEventListener('input', e => {
+  const t = e.target, k = t.dataset?.k;
+  if (!k) return;
+  if (t.type === 'range') zmien({ [k]: +t.value });
+  else if (t.type === 'checkbox') zmien(k === 'osobno' && t.checked ? { osobno: true, padL: S.padX, padR: S.padX, padT: S.padY, padB: S.padY } : { [k]: t.checked });
+  else if (t.type === 'color') {
+    if (t.dataset.i == null) zmien({ [k]: t.value });
+    else { const a = [...S[k]]; a[+t.dataset.i] = t.value; zmien({ [k]: a }); }
+  } else zmien({ [k]: t.value });
+});
+
+// rysowanie własnej ikony: klik zmienia piksel, przeciąganie maluje tym samym kolorem
+let maluj = null;
+const piksel = b => { const s = [...S.wlasna]; s[+b.dataset.px] = maluj; zmien({ wlasna: s.join(''), icon: 'wlasna' }); };
+$('#rys').addEventListener('pointerdown', e => { const b = e.target.closest('[data-px]'); if (!b) return; e.preventDefault(); maluj = S.wlasna[+b.dataset.px] === '1' ? '0' : '1'; piksel(b); });
+$('#rys').addEventListener('pointermove', e => { if (maluj === null) return; const b = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-px]'); if (b && S.wlasna[+b.dataset.px] !== maluj) piksel(b); });
+addEventListener('pointerup', () => { maluj = null; });
+
+// wgrany obrazek: zostaje w przeglądarce, zmniejszony do 32 × 32 i przycięty z pustych brzegów
+const wczytaj = url => new Promise((ok, zle) => { const i = new Image(); i.onload = () => ok(i); i.onerror = zle; i.src = url; });
+async function zObrazka(url) {
+  const img = await wczytaj(url), k = Math.min(1, 32 / Math.max(img.width, img.height));
+  const c = nowe(Math.round(img.width * k), Math.round(img.height * k)), x = c.getContext('2d');
+  x.imageSmoothingEnabled = false; x.drawImage(img, 0, 0, c.width, c.height);
+  return przytnij(c);
+}
+async function wgraj(plik) {
+  if (!plik || !plik.type.startsWith('image/')) return mig($('#wgraj'), 'To nie obrazek');
+  const url = URL.createObjectURL(plik);
+  try { wgranaC = await zObrazka(url); zmien({ wgrana: wgranaC.toDataURL('image/png'), icon: 'wgrana' }); }
+  catch (e) { mig($('#wgraj'), 'Nie udało się'); }
+  finally { URL.revokeObjectURL(url); }
+}
+$('#wgraj').addEventListener('click', () => $('#plik').click());
+$('#plik').addEventListener('change', e => { wgraj(e.target.files[0]); e.target.value = ''; });
+const strefa = $('#wgr');
+strefa.addEventListener('dragover', e => { e.preventDefault(); strefa.classList.add('nad'); });
+strefa.addEventListener('dragleave', () => strefa.classList.remove('nad'));
+strefa.addEventListener('drop', e => { e.preventDefault(); strefa.classList.remove('nad'); wgraj(e.dataTransfer.files[0]); });
+
+const zamknijListe = () => { $('.wybor').classList.remove('otw'); $('.wyb-btn').setAttribute('aria-expanded', false); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') zamknijListe(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button');
+  if (!e.target.closest('.wybor')) zamknijListe();
+  if (!b) return;
+  const d = b.dataset;
+  if (b.classList.contains('wyb-btn')) {
+    const w = b.parentElement, on = w.classList.toggle('otw');
+    b.setAttribute('aria-expanded', on);
+    if (on) w.querySelector('.on')?.scrollIntoView({ block: 'nearest' });
+  } else if (d.fv) { zamknijListe(); zmien({ font: d.fv }); }
+  else if (d.z) {
+    document.querySelectorAll('.zakladki button').forEach(x => x.classList.toggle('on', x === b));
+    document.querySelectorAll('.strona').forEach(s => s.classList.toggle('on', s.id === 'z-' + d.z));
+  }
+  else if (d.st) zmien({ ksztalt: d.st });
+  else if (d.ik) { if (d.ik === 'wgrana' && !wgranaC) $('#plik').click(); else zmien({ icon: d.ik }); }
+  else if (d.pk) {
+    const k = b.parentElement.dataset.k;
+    zmien(k === 'tKolor' ? { tKolor: d.pk, ...dopasuj(d.pk) } : { [k]: d.pk });
+  } else if (d.v) {
+    const k = b.parentElement.dataset.k;
+    if (k === 'tTyp') zmien({ tTyp: d.v, ...dopasuj({ jeden: S.tKolor, gradient: S.tKolory[0] }[d.v]) });
+    else if (k === 'wypuklosc') zmien({ wypuklosc: d.v, ...tekstStylu(d.v), ...dopasuj(bazaTla(), d.v) });
+    else zmien({ [k]: d.v });
+  } else if (b.id === 'wyczysc') zmien({ wlasna: D.wlasna, icon: S.icon === 'wlasna' ? 'none' : S.icon });
+  else if (b.id === 'png') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await doBloba(upscale(obraz, +S.skala))); a.download = nazwaPliku(); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  } else if (b.id === 'kopiuj') {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': doBloba(upscale(obraz, +S.skala)) })]); mig(b, 'Skopiowano'); }
+    catch (er) { mig(b, 'Nie udało się'); }
+  }
+});
+
+rysuj(); ui();
+new ResizeObserver(rysuj).observe($('.szach'));
+if (S.wgrana) zObrazka(S.wgrana).then(c => { wgranaC = c; rysuj(); ui(); }, () => zmien({ wgrana: '', icon: S.icon === 'wgrana' ? 'none' : S.icon }));
+</script>
+</body>
+</html>

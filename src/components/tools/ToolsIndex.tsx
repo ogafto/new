@@ -9,7 +9,7 @@ import { useLoaded } from "../Providers";
 import { useCovering } from "../Transition";
 
 /*
- * Zakładka „Narzędzia”: przełącznik generatorów (napis 3D / pikselowy) i generator w ramce pod spodem.
+ * Zakładka „Narzędzia”: przełącznik generatorów (napis 3D / pikselowy / prefixy) i generator w ramce pod spodem.
  * Raz otwarty generator zostaje w tle, więc przełączanie nie gubi tego, co ktoś już ustawił.
  */
 
@@ -139,7 +139,7 @@ export default function ToolsIndex({ tools }: { tools: Tool[] }) {
                   ref={hookWheel}
                   id={`tool-${t.key}`}
                   src={t.src}
-                  title={`Generator: ${t.name}`}
+                  aria-label={`Generator: ${t.name}`}
                   allow="clipboard-write"
                   className={`bg-transparent h-[calc(100svh-7rem)] min-h-[560px] w-full sm:h-[calc(100svh-9rem)] sm:min-h-[640px] ${t.key === active ? "block" : "hidden"}`}
                 />

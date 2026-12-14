@@ -6,7 +6,7 @@ import { all, one, run } from "./db";
 import { id } from "./auth/crypto";
 import { defaultProjects } from "./site";
 import { slugify } from "./slug";
-import { UPLOAD_DIR } from "./storage";
+import { r2Url, UPLOAD_DIR } from "./storage";
 import { setting } from "./settings";
 import { isGif, isVideo } from "./media";
 
@@ -143,6 +143,12 @@ function prepare() {
       }
       await run("INSERT OR REPLACE INTO meta (key, value) VALUES ('projects_seeded', '1')");
     }
+
+    // pliki z Vercel Blob przeniesione do Cloudflare R2 pod tymi samymi ścieżkami: /media/b/<ścieżka> → R2_PUBLIC_URL/<ścieżka>
+    const r2 = r2Url("");
+    if (r2)
+      for (const [t, c] of [["projects", "image"], ["projects", "gallery"], ["categories", "cover"]])
+        await run(`UPDATE ${t} SET ${c} = replace(${c}, '/media/b/', ?) WHERE ${c} LIKE '%/media/b/%'`, [r2]);
 
     const orphans = await all<{ category: string; s: number }>(
       "SELECT category, MIN(sort) s FROM projects WHERE category_id IS NULL OR category_id NOT IN (SELECT id FROM categories) GROUP BY category ORDER BY s",

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { all, one, run } from "@/lib/db";
 import { id } from "@/lib/auth/crypto";
 import { requireAdmin } from "@/lib/auth/session";
-import { blobAccess, blobPublicUrl, removeLocal, saveImage, saveRaw } from "@/lib/storage";
+import { blobAccess, blobPublicUrl, r2Url, removeLocal, saveImage, saveRaw } from "@/lib/storage";
 import { isRawType } from "@/lib/media";
 import { setting } from "@/lib/settings";
 import { uniqueSlug } from "@/lib/projects";
@@ -33,7 +33,7 @@ const dim = (f: FormData, k: string) => {
 /*
  * Główny plik pracy z formularza:
  *  - „image”: zdjęcie (zmniejszane do 1920 × 1080, WebP) albo mały GIF / wideo (bez przeróbek),
- *  - „media”: GIF / wideo wgrane już z przeglądarki prosto do Vercel Blob (duże pliki na Vercelu).
+ *  - „media”: GIF / wideo wgrane już z przeglądarki prosto do Cloudflare R2 albo Vercel Blob (duże pliki na Vercelu).
  * Wymiary GIF-ów i wideo odczytuje przeglądarka (pola „w” i „h”).
  */
 async function storeMain(form: FormData): Promise<{ url: string; w: number | null; h: number | null } | null> {
@@ -46,6 +46,10 @@ async function storeMain(form: FormData): Promise<{ url: string; w: number | nul
   const m = String(form.get("media") ?? "");
   if (!m) return null;
   const up = JSON.parse(m) as { url?: string; pathname?: string };
+  if (r2Url("")) {
+    if (!up.pathname?.startsWith("portfolio/") || up.url !== r2Url(up.pathname)) throw new Error("Nieprawidłowy plik.");
+    return { url: up.url, w: dim(form, "w"), h: dim(form, "h") };
+  }
   const token = await setting("blob_token");
   if (!token || !up.url || !up.pathname?.startsWith("portfolio/") || !/\.blob\.vercel-storage\.com$/.test(new URL(up.url).hostname)) throw new Error("Nieprawidłowy plik.");
   return { url: blobPublicUrl(await blobAccess(token), { url: up.url, pathname: up.pathname }), w: dim(form, "w"), h: dim(form, "h") };

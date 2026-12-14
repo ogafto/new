@@ -100,7 +100,7 @@ export default function ToolsIndex({ tools }: { tools: Tool[] }) {
           <motion.div
             role="tablist"
             aria-label="Generator"
-            className="relative flex w-full rounded-full border border-line-2 bg-white/[0.03] p-1.5 md:w-auto"
+            className="relative grid w-full grid-cols-2 gap-1 rounded-[26px] border border-line-2 bg-white/[0.03] p-1.5 md:flex md:w-auto md:gap-0 md:rounded-full"
             initial={{ opacity: 0, y: 12 }}
             animate={show ? { opacity: 1, y: 0 } : {}}
             transition={{ delay: 0.1, duration: 1, ease }}
@@ -115,7 +115,7 @@ export default function ToolsIndex({ tools }: { tools: Tool[] }) {
                   aria-selected={on}
                   aria-controls={`tool-${t.key}`}
                   onClick={() => pick(t.key)}
-                  className={`relative flex flex-1 items-center justify-center rounded-full px-6 py-3 transition-colors duration-500 md:flex-none ${on ? "text-bg" : "text-muted hover:text-ink"}`}
+                  className={`relative flex items-center justify-center rounded-full px-4 py-3 whitespace-nowrap transition-colors duration-500 md:px-6 ${on ? "text-bg" : "text-muted hover:text-ink"}`}
                 >
                   {on && <motion.span layoutId="tool-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ duration: 0.6, ease }} aria-hidden />}
                   <span className="relative text-[15px] leading-tight font-medium">{t.name}</span>

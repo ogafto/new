@@ -3,7 +3,11 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   images: {
     // zdjęcia wgrane do Vercel Blob (gdy ustawiony BLOB_READ_WRITE_TOKEN)
-    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com" }],
+    // + pliki portfolio z Cloudflare R2 (R2_PUBLIC_URL)
+    remotePatterns: [
+      { protocol: "https", hostname: "*.public.blob.vercel-storage.com" },
+      { protocol: "https", hostname: "media.afto.works" },
+    ],
     qualities: [75, 90], // 90: podgląd prac na pełnym ekranie
   },
   experimental: {

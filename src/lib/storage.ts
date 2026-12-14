@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import sharp from "sharp";
+import { AwsClient } from "aws4fetch";
 import { id } from "./auth/crypto";
 import { setting } from "./settings";
 import { one, run } from "./db";
@@ -35,6 +36,8 @@ export async function saveImage(file: File, folder = "", fit = MAX_IMAGE) {
   const d = new Date();
   const rel = [folder, String(d.getFullYear()), String(d.getMonth() + 1).padStart(2, "0"), `${id()}.webp`].filter(Boolean).join("/");
 
+  if (r2()) return { url: await r2Put(`uploads/${rel}`, out, "image/webp"), width: meta.width, height: meta.height };
+
   const token = await setting("blob_token");
   if (token) {
     const url = await blobPut(`uploads/${rel}`, out, "image/webp", token);
@@ -54,9 +57,10 @@ export async function saveRaw(file: File, folder: string) {
   const ext = RAW_TYPES[file.type];
   if (!ext) throw new Error("Dozwolone są zdjęcia, GIF-y i wideo MP4 / WebM.");
   if (file.size > MAX_RAW_BYTES) throw new Error("Plik jest za duży (max 300 MB).");
+  const d = new Date();
+  if (r2()) return r2Put(`uploads/${folder}/${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${id()}.${ext}`, Buffer.from(await file.arrayBuffer()), file.type);
   const token = await setting("blob_token");
   if (!token) return saveRawLocal(file, folder, ext);
-  const d = new Date();
   return blobPut(`uploads/${folder}/${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, "0")}/${id()}.${ext}`, Buffer.from(await file.arrayBuffer()), file.type, token);
 }
 
@@ -111,8 +115,9 @@ export async function blobAccess(token: string): Promise<BlobAccess> {
   return access;
 }
 
-/** Tryb Vercel Blob dla wgrywania z przeglądarki (null = brak Blob, pliki idą przez serwer) */
-export async function blobMode(): Promise<BlobAccess | null> {
+/** Tryb wgrywania z przeglądarki: R2, Vercel Blob albo null (brak chmury, pliki idą przez serwer) */
+export async function blobMode(): Promise<BlobAccess | "r2" | null> {
+  if (r2()) return "r2";
   const token = await setting("blob_token");
   return token ? blobAccess(token).catch(() => null) : null;
 }
@@ -131,4 +136,49 @@ export async function blobDelete(url: string, token: string) {
   const { del } = await import("@vercel/blob");
   const target = url.startsWith("/media/b/") ? url.slice("/media/b/".length) : url;
   await del(target, { token }).catch(() => {});
+}
+
+/* ---------- Cloudflare R2: pliki portfolio bez opłat za transfer ---------- */
+
+/*
+ * Gdy w env są R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET i R2_PUBLIC_URL (np. https://media.afto.works),
+ * nowe pliki idą do R2 i przeglądarka bierze je prosto z Cloudflare — bez Vercel Blob i bez funkcji Vercela
+ * (Blob na planie Hobby ma 10 GB transferu, a filmy przez /media/b zjadały też transfer funkcji).
+ * Stare adresy /media/b/<ścieżka> przepisuje prepare() w projects.ts: pliki w R2 leżą pod tymi samymi ścieżkami.
+ */
+function r2() {
+  const v = (k: string) => process.env[k]?.trim() ?? "";
+  const [account, key, secret, bucket, pub] = ["R2_ACCOUNT_ID", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_BUCKET", "R2_PUBLIC_URL"].map(v);
+  if (!account || !key || !secret || !bucket || !pub) return null;
+  return {
+    aws: new AwsClient({ accessKeyId: key, secretAccessKey: secret, service: "s3", region: "auto" }),
+    base: `https://${account}.r2.cloudflarestorage.com/${bucket}`,
+    pub: pub.replace(/\/+$/, ""),
+  };
+}
+
+/** Publiczny adres pliku w R2 (null = R2 nie jest ustawione) */
+export const r2Url = (key: string) => {
+  const c = r2();
+  return c ? `${c.pub}/${key}` : null;
+};
+
+export async function r2Put(key: string, body: Buffer, contentType: string) {
+  const c = r2();
+  if (!c) throw new Error("Brak ustawień Cloudflare R2.");
+  const r = await c.aws.fetch(`${c.base}/${key}`, {
+    method: "PUT",
+    body: new Uint8Array(body),
+    headers: { "Content-Type": contentType, "Cache-Control": "public, max-age=31536000, immutable" },
+  });
+  if (!r.ok) throw new Error(`Nie udało się zapisać pliku w R2 (${r.status}).`);
+  return `${c.pub}/${key}`;
+}
+
+/** Podpisany adres (ważny 10 min) do wgrania dużego pliku prosto z przeglądarki do R2 */
+export async function r2Presign(key: string) {
+  const c = r2();
+  if (!c) throw new Error("Brak ustawień Cloudflare R2.");
+  const s = await c.aws.sign(`${c.base}/${key}?X-Amz-Expires=600`, { method: "PUT", aws: { signQuery: true } });
+  return { upload: s.url, url: `${c.pub}/${key}`, key };
 }

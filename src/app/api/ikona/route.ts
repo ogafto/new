@@ -1,12 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
 import gotowe from "../../../../public/tools/generator-ikon/gotowe.json";
+import PixelStyl from "../../../../public/tools/generator-ikon/styl.js";
 import { currentUser, isAdmin } from "@/lib/auth/session";
 import { claim, keyFromCookie, keyInfo, keyProblem, refund } from "@/lib/icon-keys";
+import { examples, saveSample } from "@/lib/icon-samples";
 
 /*
- * Pixel icon: Claude rysuje tylko mapę materiałów 16×16. Kolory, obrys, światło i szum nakłada zawsze ten sam silnik
+ * Pixel icon: Claude rysuje tylko mapę materiałów 16×16. Kolory, obrys i światło nakłada zawsze ten sam silnik
  * na stronie (public/tools/generator-ikon/styl.js), więc każda ikona ma styl afto bez względu na to, co narysuje AI.
  * Klucz API zostaje na serwerze: ANTHROPIC_API_KEY w .env.local / na Vercelu.
+ * Wrzuconą ikonę strona zamienia na taką samą mapę (wczytaj.js), a AI rysuje jej odmianę.
  * Generowanie jest płatne: wymaga kodu dostępu (src/lib/icon-keys.ts) albo zalogowanego admina.
  */
 
@@ -21,24 +24,31 @@ const SCHEMAT = {
   additionalProperties: false,
 };
 
-const SYSTEM = `Rysujesz ikony pixel art 16 × 16 do gier i serwerów Discord. Rysujesz tylko kształt i materiały: kolory, obrys, światło z lewej góry i cienie nakłada potem automatycznie silnik stylu.
+const SYSTEM = `Rysujesz ikony pixel art 16 × 16 do gier i serwerów Discord. Rysujesz tylko kształt i materiały: nasycone kolory, ciemny obrys i światło z lewej góry (błysk, jasna strona, cień po prawej i na dole) nakłada potem automatycznie silnik stylu.
 
 Mapa to dokładnie 16 wierszy po 16 znaków. Znaki:
 . puste tło
-w biały (śnieg, chmura, duch, papier, kość słoniowa)
+w biały (śnieg, chmura, duch, papier, porcelana)
 k kość (czaszki, szkielety, zęby)
 r czerwony   o pomarańczowy   y złoty / żółty   g zielony
 b niebieski / błękitny (woda, lód, szkło, kryształ)
 p fioletowy   m różowy   n brązowy (drewno, skóra, chleb)
+c cera (twarz, dłoń)
 s metal (stal, srebro, ostrze)   d ciemny materiał (czarny, węgiel)
-# otwór bez cieniowania (oczodół, dziura, szpara, źrenica)
-* biały błysk   1 czerwone świecenie   2 żółte świecenie   3 błękitne świecenie   4 zielone świecenie
+# ciemna szpara lub otwór w kolorze obrysu (oko, dziura, szczelina między częściami)
+* biały punkt   1 czerwony punkt   2 żółty punkt   3 błękitny punkt   4 zielony punkt (źrenica, klejnot, krawędź kryształu)
 
-Zasady:
-- Przedmiot zajmuje 10–14 pikseli w dłuższym wymiarze i ma co najmniej 1 pusty piksel z każdej strony, bo silnik dorysuje tam obrys.
-- Nie rysuj obrysu ani cieni, nie mieszaj odcieni dla efektu: jeden materiał = jedna litera na całej jego powierzchni.
-- Wyraźna, pełna sylwetka jak przedmiot z gry, widok z przodu albo lekko z ukosu.
-- Miecze, narzędzia, różdżki, łuki i strzały ustaw po skosie: rękojeść w lewym dolnym rogu, czubek w prawym górnym. Ukośne ostrza i trzonki rysuj schodkami szerokości 2 px, żeby piksele stykały się bokami. Szczegóły pokazuj innym materiałem albo znakiem #, nie rozsypanymi pojedynczymi pikselami.
+Styl:
+- Proste, grube, zwarte bryły, czytelne od razu w rozmiarze 16 px. Duże, pełne plamy jednego materiału, bo na nich najładniej układa się światło. Bez szumu i drobnicy.
+- Przedmiot wypełnia pole: 12–14 pikseli w dłuższym wymiarze, główna bryła szeroka na co najmniej 6. Zostaje co najmniej 1 pusty piksel z każdej strony, bo silnik dorysuje tam obrys.
+- Każda część ma co najmniej 2 px grubości. Linie na 1 px tylko jako detal wewnątrz bryły.
+- Rogi ścinaj o 1–2 px, a łuki prowadź równymi schodkami (np. 2, 1, 1 px), bez ząbków i garbów.
+- Przedmiot widziany z przodu jest symetryczny: lewa połowa każdego wiersza to odbicie prawej.
+- 2–4 materiały. Części, które się stykają, rób z kontrastujących materiałów (jasny obok ciemnego, ciepły obok zimnego). Dwie części z tego samego materiału rozdziel szczeliną z #.
+- 1–3 duże, charakterystyczne detale zamiast wielu małych: oczy 2 × 2, pas, klejnot, uchwyt, znak na środku.
+- Nie rysuj obrysu, cieni, gradientów ani odblasków: jeden materiał = jedna litera na całej jego powierzchni.
+- Żadnej poświaty, aury, iskier, błysków ani cząsteczek dookoła przedmiotu, także gdy opis mówi o ogniu, magii czy świeceniu. Pokaż to kształtem i kolorem samego przedmiotu.
+- Miecze, narzędzia, różdżki, łuki i strzały ustaw po skosie: rękojeść w lewym dolnym rogu, czubek w prawym górnym. Ukośne ostrza i trzonki rysuj schodkami szerokości 2–3 px, żeby piksele stykały się bokami.
 - Części stykają się bokami, nie tylko po skosie. Najwyżej 3 osobne kawałki, najwyżej 5 materiałów, żadnych samotnych pikseli.
 - "nazwa" to krótka polska nazwa ikony, 1–3 słowa.
 
@@ -46,11 +56,19 @@ Przykłady gotowych map:
 
 ${gotowe.map((g) => `${g.nazwa}\n${g.mapa.join("\n")}`).join("\n\n")}`;
 
+const ZMIANY = {
+  lekko: "Zostaw ten sam przedmiot, układ i materiały. Zmień kilka szczegółów: kształt jednej części, zdobienie, proporcje.",
+  srednio: "Zostaw ten sam przedmiot, ale narysuj go po swojemu: inna sylwetka, inne zdobienia i przynajmniej jeden inny materiał.",
+  mocno: "Zostaw tylko temat. Sylwetkę, układ i materiały zaprojektuj od nowa.",
+};
+const MIN_ROZNIC = 10; // mniej zmienionych pikseli to kopia wrzuconej ikony
+const WIERSZ = /^[.wkroygbpmncsd#*1234]{16}$/;
+
 const blad = (tekst: string, status: number) => Response.json({ blad: tekst }, { status });
 const lista = (v: unknown, ile: number, dl: number) => (Array.isArray(v) ? v.slice(0, ile).map((x) => String(x).slice(0, dl)) : []);
 
 export async function POST(req: Request) {
-  let b: { opis?: unknown; model?: unknown; effort?: unknown; myslenie?: unknown; sucho?: unknown; poprawka?: { mapa?: unknown; bledy?: unknown } };
+  let b: { opis?: unknown; model?: unknown; effort?: unknown; myslenie?: unknown; sucho?: unknown; wzor?: unknown; zmiana?: unknown; poprawka?: { mapa?: unknown; bledy?: unknown } };
   try {
     b = await req.json();
   } catch {
@@ -62,7 +80,9 @@ export async function POST(req: Request) {
   const model = dev && b.model === "claude-haiku-5-5" ? b.model : MODEL;
   const effort = dev && b.effort === "low" ? "low" : "medium";
   const bezMyslenia = dev && b.myslenie === false && model !== MODEL; // Opus 5.5 nie pozwala wyłączyć myślenia
-  if (opis.length < 2) return blad("Opisz ikonę, np. „czaszka pirata”", 400);
+  const wzor = lista(b.wzor, 16, 16);
+  if (wzor.length && (wzor.length !== 16 || !wzor.every((w) => WIERSZ.test(w)))) return blad("Nie udało się odczytać wrzuconej ikony", 400);
+  if (opis.length < 2 && !wzor.length) return blad("Opisz ikonę, np. „czaszka pirata”", 400);
 
   // płatny dostęp: kod z ciasteczka (limit ikon, dni, 15 s przerwy) albo admin bez limitu
   const fix = !!b.poprawka;
@@ -80,24 +100,41 @@ export async function POST(req: Request) {
   const oddaj = async () => {
     if (k && !fix) await refund(k).catch(() => {});
   };
-  // tylko na localhoście: test bramki bez płatnego API
-  if (dev && b.sucho === true) return Response.json({ nazwa: gotowe[0].nazwa, mapa: gotowe[0].mapa });
+  // wspólny koniec: kontrola stylu i zapis udanej przeróbki; listę błędów strona odsyła jako poprawkę
+  const wynik = async (j: { nazwa: string; mapa: string[] }, reszta = {}) => {
+    const nazwa = String(j.nazwa).replace(/\s+/g, " ").trim().slice(0, 40), mapa = lista(j.mapa, 20, 20);
+    const s = PixelStyl.sprawdz(mapa);
+    const bledy: string[] = s.ok ? [] : s.bledy;
+    if (s.mapa && wzor.length) {
+      const rozne = s.mapa.join("").split("").filter((z, i) => z !== wzor.join("")[i]).length;
+      if (rozne < MIN_ROZNIC) bledy.push("prawie identyczna jak wrzucona ikona, zmień więcej");
+      else await saveSample(nazwa, wzor, s.mapa).catch((e) => console.error("ikona: zapis", e)); // zapis nie może zepsuć gotowej ikony
+    }
+    return Response.json({ nazwa, mapa: s.mapa ?? mapa, bledy, ...reszta });
+  };
+  // tylko na localhoście: test bramki i przeróbki bez płatnego API
+  if (dev && b.sucho === true) return wynik(gotowe[0]);
 
   // druga próba: poprzednia mapa nie przeszła kontroli na stronie, AI dostaje ją z listą błędów
   const stara = lista(b.poprawka?.mapa, 16, 16);
-  const tresc = stara.length
-    ? `Ikona: ${opis}\n\nTwoja poprzednia mapa nie przeszła kontroli (${lista(b.poprawka?.bledy, 6, 120).join("; ")}):\n${stara.join("\n")}\n\nNarysuj ją poprawnie.`
+  const zmiana = ZMIANY[b.zmiana as keyof typeof ZMIANY] ?? ZMIANY.srednio;
+  const temat = wzor.length
+    ? `Przerób ikonę wrzuconą przez użytkownika. Jej mapa jest odczytana automatycznie z obrazka, więc materiały mogą być pomylone, a biały bywa kością lub metalem. Najpierw rozpoznaj, co przedstawia, potem narysuj własną odmianę, nie kopię. ${zmiana}${opis ? `\nŻyczenie użytkownika: ${opis}` : ""}\n\n${wzor.join("\n")}`
     : `Ikona: ${opis}`;
+  const tresc = stara.length
+    ? `${temat}\n\nTwoja poprzednia mapa nie przeszła kontroli (${lista(b.poprawka?.bledy, 6, 120).join("; ")}):\n${stara.join("\n")}\n\nNarysuj ją poprawnie.`
+    : temat;
 
   try {
+    const wzorce = await examples();
     const odp = await new Anthropic().beta.messages.create({
       model,
       max_tokens: 16000,
       ...(model === MODEL && { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" as const }), // Haiku nie ma zapasowego modelu
       thinking: { type: bezMyslenia ? "disabled" : "adaptive" },
       output_config: { effort, format: { type: "json_schema", schema: SCHEMAT } },
-      cache_control: { type: "ephemeral" },
-      system: SYSTEM,
+      // cache kończy się na poleceniu, a nie na opisie ikony: opis jest za każdym razem inny
+      system: [{ type: "text", text: SYSTEM + wzorce.map((w) => `\n\n${w.nazwa}\n${w.mapa}`).join(""), cache_control: { type: "ephemeral" } }],
       messages: [{ role: "user", content: tresc }],
     });
     if (odp.stop_reason === "refusal") {
@@ -109,8 +146,7 @@ export async function POST(req: Request) {
       await oddaj();
       return blad("AI nie skończyło rysować, spróbuj jeszcze raz", 502);
     }
-    const j = JSON.parse(tekst.text) as { nazwa: string; mapa: string[] };
-    return Response.json({ nazwa: String(j.nazwa).slice(0, 40), mapa: lista(j.mapa, 20, 20), ...(dev && { usage: odp.usage }) });
+    return await wynik(JSON.parse(tekst.text), dev ? { usage: odp.usage } : {});
   } catch (e) {
     await oddaj();
     if (e instanceof Anthropic.CredentialsError || e instanceof Anthropic.AuthenticationError) return blad("Brak klucza API na serwerze (ANTHROPIC_API_KEY)", 503);

@@ -682,7 +682,7 @@ function pobierz(blob, nazwa) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob); a.download = nazwa;
   document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
 }
 async function zapiszPlik(b, typ) {
   const tekst = b.textContent;

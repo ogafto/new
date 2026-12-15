@@ -834,7 +834,7 @@ document.addEventListener('click', async e => {
   else if (b.id === 'png') {
     const a = document.createElement('a');
     a.href = URL.createObjectURL(await doBloba(upscale(obraz, +S.skala))); a.download = nazwaPliku(); a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
   } else if (b.id === 'kopiuj') {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': doBloba(upscale(obraz, +S.skala)) })]); mig(b, 'Skopiowano'); }
     catch (er) { mig(b, 'Nie udało się'); }

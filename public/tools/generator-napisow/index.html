@@ -277,7 +277,7 @@ const nazwaPliku=()=>([$('t1').value,$('t2').value].map(t=>t.trim()).filter(Bool
 function pobierz(){
   if(!ostatni)return;
   const [w,h]=wymiary();
-  doCanvas(ostatni,1,w,h).toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nazwaPliku()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)},'image/png');
+  doCanvas(ostatni,1,w,h).toBlob(b=>{const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=nazwaPliku()+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)},'image/png');
 }
 // kolory: kafelki presetów + tęcza; ręczna zmiana koloru odznacza preset („Własne”)
 const tecza={c:false,d:false};

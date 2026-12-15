@@ -1,51 +1,92 @@
-// Silnik stylu ikon: mapa materiałów 16×16 → ikona 32×32 w stylu paczki afto.
-// AI (albo człowiek) rysuje tylko kształt i materiały; obrys, światło, cienie i szum nakłada zawsze ten sam kod.
+// Silnik stylu ikon: mapa materiałów 16×16 → ikona pixel art.
+// AI (albo człowiek) rysuje tylko kształt i materiały; obrys, światło i cienie nakłada zawsze ten sam kod.
 const PixelStyl = (() => {
-  // rampy wyjęte z paczki: blask, jasny, baza, cień, głęboki cień, obrys
+  // rampa: błysk, jasny, baza, cień, głęboki cień, obrys, otwór; cienie idą w nasycony, cieplejszy albo chłodniejszy odcień, nie w szary
   const MATERIALY = {
-    w: ['bialy', '#ffffff', '#f0f8ff', '#c8ecff', '#8cddfd', '#4bbcf4', '#003487'],
-    k: ['kosc', '#ffffff', '#eeeef8', '#d2d0e6', '#a39fc8', '#6d669c', '#2b1d5c'],
-    r: ['czerwony', '#ff8f80', '#f8432a', '#d81c1c', '#a50606', '#7a0a0a', '#560000'],
-    o: ['pomaranczowy', '#ffd08a', '#ffa040', '#f07800', '#c85400', '#933a00', '#4e1c00'],
-    y: ['zloty', '#fffbb0', '#ffe23a', '#fcc800', '#f08a0c', '#d06000', '#6a2a00'],
-    g: ['zielony', '#b0f07a', '#4ee21c', '#1fb52a', '#0b8a1a', '#04561a', '#00380f'],
-    b: ['niebieski', '#b4fcfc', '#6cf6fc', '#10c8f2', '#0090dc', '#005fa8', '#002a5c'],
-    p: ['fioletowy', '#e6b4ff', '#b86cf8', '#8f3ce0', '#6420b0', '#44137e', '#260648'],
-    m: ['rozowy', '#ffd0f0', '#ff8ad8', '#f052b4', '#c02a8a', '#8a1662', '#4e0838'],
-    n: ['brazowy', '#fcc46c', '#e08a3a', '#c86a2c', '#a5522a', '#7e3a22', '#4e2012'],
-    s: ['metal', '#ffffff', '#dfe4ea', '#b5bcc8', '#858ea0', '#586078', '#262a3e'],
-    d: ['ciemny', '#6a6a8a', '#48486a', '#34344e', '#24243a', '#18182a', '#08080f'],
+    w: ['bialy', '#ffffff', '#f2faff', '#c9ebff', '#8fd2fb', '#57a8ea', '#12408f', '#0c2358'],
+    k: ['kosc', '#ffffff', '#fdf8ea', '#ece2cc', '#cbb896', '#9c8462', '#463229', '#2c1d1b'],
+    r: ['czerwony', '#ff9a86', '#ff4a33', '#e01b1b', '#ab0710', '#7c030f', '#560008', '#350008'],
+    o: ['pomaranczowy', '#ffd98a', '#ffa632', '#fb7a00', '#cf5200', '#973400', '#571d00', '#361000'],
+    y: ['zloty', '#fffcb8', '#ffe732', '#ffc800', '#f5920a', '#cf6200', '#6e2d00', '#431900'],
+    g: ['zielony', '#c4f97c', '#58e826', '#1fbf2e', '#0a9128', '#05602a', '#003a18', '#00240f'],
+    b: ['niebieski', '#c4ffff', '#62f0ff', '#0fc6f7', '#0090e6', '#0062b8', '#002f6b', '#001c45'],
+    p: ['fioletowy', '#f0c4ff', '#c274ff', '#963cf0', '#6a1fc0', '#471290', '#28064f', '#180433'],
+    m: ['rozowy', '#ffd8f2', '#ff8cdb', '#f64cb6', '#c82490', '#921468', '#52083c', '#330426'],
+    n: ['brazowy', '#ffc878', '#e28f3e', '#c46a2a', '#9c4a22', '#73321a', '#45190c', '#2a0e07'],
+    c: ['skora', '#ffe6c8', '#ffcf9f', '#f5ab74', '#d17c4c', '#a35634', '#5c2a1a', '#38170f'],
+    s: ['metal', '#ffffff', '#dde6f3', '#a9b7d0', '#74859f', '#4e5b7a', '#232a49', '#151930'],
+    d: ['ciemny', '#8488ac', '#565a80', '#3a3d5e', '#272944', '#1a1b30', '#0a0a16', '#06060d'],
   };
-  // płaskie piksele bez cieniowania: otwór (oczodół, szpara) i świecące punkty
-  const PLASKIE = { '#': '#170f2e', '*': '#ffffff', 1: '#ff3b3b', 2: '#fff35a', 3: '#7ffcff', 4: '#7dff6a' };
+  // płaskie piksele bez cieniowania: świecące punkty i otwór (oczodół, szpara), który bierze najciemniejszy odcień materiału obok
+  const PLASKIE = { '#': null, '*': '#ffffff', 1: '#ff3b3b', 2: '#fff35a', 3: '#7ffcff', 4: '#7dff6a' };
   const N = 16, ZNAKI = new Set(['.', ...Object.keys(MATERIALY), ...Object.keys(PLASKIE)]);
 
-  const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  // mieszanka stylów: wspólne światło i kolory, różne wykończenie
+  const STYLE = [
+    {},
+    { krawedz: true }, // jasna linia od strony światła
+    { odcienie: true }, // dwa razy więcej tonów
+    { polysk: true }, // ukośny błysk
+    { obrys: true }, // obrys jaśniejszy od strony światła
+    { krawedz: true, odcienie: true, obrys: true },
+  ];
+  // styl wynika z kształtu, więc ta sama ikona wszędzie wygląda tak samo
+  const styl = m => ([...m.join('')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) >>> 16) % STYLE.length;
+
+  const odSwiatla = (x, y) => x + y < 14; // lewa górna część pola; dalej jasna krawędź i obrys robiłyby łaty
+
+  const mieszaj = (a, b, ile) => '#' + [1, 3, 5].map(i => { const [p, q] = [a, b].map(h => parseInt(h.slice(i, i + 2), 16)); return Math.round(p + (q - p) * ile).toString(16).padStart(2, '0'); }).join('');
+  const ton = (r, o) => o % 1 ? mieszaj(r[1 + Math.floor(o)], r[1 + Math.ceil(o)], 0.5) : r[1 + o];
+
   const pusty = (m, x, y) => x < 0 || y < 0 || x >= N || y >= N || m[y][x] === '.';
 
-  // ile pikseli tego samego materiału ciągnie się w danym kierunku (bez samego piksela)
-  const bieg = (m, x, y, dx, dy) => { let n = 0; while (!pusty(m, x + dx * (n + 1), y + dy * (n + 1)) && m[y + dy * (n + 1)][x + dx * (n + 1)] === m[y][x]) n++; return n; };
+  const BOKI = [[0, 1], [1, 0], [0, -1], [-1, 0]];
+  const najwiecej = t => { const n = {}; for (const v of t) n[v] = (n[v] || 0) + 1; return Object.entries(n).sort((a, b) => b[1] - a[1])[0]; };
+  // materiał, którego jest najwięcej przy bokach piksela
+  const obok = (w, x, y) => najwiecej(BOKI.map(([a, b]) => w[y + b]?.[x + a]).filter(c => c in MATERIALY))?.[0];
 
-  // światło z lewej góry: położenie w bryle materiału wybiera ton z rampy (0 blask … 4 głęboki cień)
-  function ton(m, x, y) {
-    const l = bieg(m, x, y, -1, 0), r = bieg(m, x, y, 1, 0), u = bieg(m, x, y, 0, -1), d = bieg(m, x, y, 0, 1);
-    const t = 0.45 * (l + 0.5) / (l + r + 1) + 0.55 * (u + 0.5) / (u + d + 1);
-    let k = t < 0.22 ? 0 : t < 0.42 ? 1 : t < 0.68 ? 2 : t < 0.85 ? 3 : 4;
-    if (k === 0 && (l === 0 || u === 0)) k = 1; // blask nigdy na samej krawędzi
-    if ((r === 0 || d === 0) && k < 3 && l + r + u + d > 2) k = 3; // prawa i dolna krawędź w cieniu
-    return k;
+  // oczy i punkty liczą się do światła jak materiał, na którym leżą, inaczej robią dookoła siebie plamy
+  function bezDetali(m) {
+    let w = m.map(r => [...r]);
+    for (let i = 0; i < N / 2; i++) w = w.map((r, y) => r.map((c, x) => c in PLASKIE ? obok(w, x, y) || c : c));
+    return w;
   }
 
-  // obrys: puste piksele stykające się bokiem z bryłą, w kolorze obrysu sąsiedniego materiału
-  function obrys(m, x, y) {
-    const zliczone = {};
-    for (const [dx, dy] of [[0, 1], [1, 0], [0, -1], [-1, 0]]) {
-      if (pusty(m, x + dx, y + dy)) continue;
-      const c = m[y + dy][x + dx];
-      zliczone[c in MATERIALY ? c : 'd'] = (zliczone[c in MATERIALY ? c : 'd'] || 0) + 1;
-    }
-    const naj = Object.entries(zliczone).sort((a, b) => b[1] - a[1])[0];
-    return naj && MATERIALY[naj[0]][6];
+  // światło z lewej góry: położenie w plamie materiału, wygładzone między sąsiadami, wybiera odcień (0 błysk … 4 głęboki cień)
+  function odcienie(w, s) {
+    const z = (x, y) => w[y]?.[x] ?? '.', ten = (x, y, a, b) => z(x + a, y + b) === z(x, y), pusto = (x, y) => z(x, y) === '.';
+    const bieg = (x, y, a, b) => { let n = 0; while (z(x + a * (n + 1), y + b * (n + 1)) === z(x, y)) n++; return n; };
+    const kazdy = (t, f) => t.map((r, y) => r.map((v, x) => pusto(x, y) ? null : f(v, x, y)));
+    let t = kazdy(w, (_, x, y) => {
+      const l = bieg(x, y, -1, 0), p = bieg(x, y, 1, 0), g = bieg(x, y, 0, -1), d = bieg(x, y, 0, 1);
+      return 0.45 * (l + 0.5) / (l + p + 1) + 0.55 * (g + 0.5) / (g + d + 1);
+    });
+    for (let i = 0; i < (s.odcienie ? 3 : 2); i++) t = kazdy(t, (v, x, y) => {
+      let suma = v * 2, n = 2;
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if ((a || b) && ten(x, y, a, b)) { const g = a && b ? 0.5 : 1; suma += t[y + b][x + a] * g; n += g; }
+      return suma / n;
+    });
+    const boki = kazdy(w, (_, x, y) => [bieg(x, y, -1, 0) + bieg(x, y, 1, 0) + 1, bieg(x, y, 0, -1) + bieg(x, y, 0, 1) + 1]);
+    const wokol = (x, y) => [-1, 0, 1].flatMap(b => [-1, 0, 1].filter(a => ten(x, y, a, b)).map(a => boki[y + b][x + a])); // razem z samym pikselem, także po skosie
+    const k = kazdy(t, (v, x, y) => {
+      let o = s.odcienie ? Math.min(4, Math.max(0, Math.round((v - 0.16) * 11.2) / 2)) : [0.3, 0.46, 0.64, 0.78].filter(g => v >= g).length;
+      const grubosc = Math.min(...boki[y][x]);
+      const swiatlo = pusto(x - 1, y) || pusto(x, y - 1), cien = pusto(x + 1, y) || pusto(x, y + 1);
+      if (o < 1 && (!ten(x, y, -1, 0) || !ten(x, y, 0, -1))) o = 1; // błysk nigdy na samej krawędzi
+      const linia = wokol(x, y);
+      if (!swiatlo && !cien && linia.every(b => Math.min(...b) === 1)) return Math.max(...linia.flat()) > 2 ? 3 : 1; // na innym materiale: cienka linia ciemna, mały klejnot jasny
+      if (cien && grubosc > 1) return Math.max(o, 3);
+      if (s.krawedz && swiatlo && !cien && grubosc > 2 && v < 0.5 && odSwiatla(x, y)) return 0;
+      if (grubosc > 2 && (!ten(x, y, 1, 0) || !ten(x, y, 0, 1))) o = Math.max(o, 2);
+      if (swiatlo && !cien && o > 1) o--;
+      if (s.polysk) return grubosc > 4 && x + y > 10 && x + y < 14 ? Math.max(0, o - 1) : Math.max(1, o);
+      return o;
+    });
+    // samotny odcień wśród innych wygląda jak brud: bierze ten, którego jest więcej dookoła
+    return kazdy(k, (v, x, y) => {
+      const obokK = BOKI.filter(([a, b]) => ten(x, y, a, b)).map(([a, b]) => k[y + b][x + a]), m = najwiecej(obokK);
+      return v && obokK.length >= 3 && !obokK.includes(v) && m[1] >= 2 ? +m[0] : v;
+    });
   }
 
   // kontrola mapy przed rysowaniem; zwraca mapę wyśrodkowaną albo listę błędów
@@ -79,22 +120,26 @@ const PixelStyl = (() => {
     return { ok: true, bledy: [], mapa: wys };
   }
 
+  // obrys tylko przy bokach, rogi zostają lekkie
+  function obrys(w, x, y, s) {
+    const r = MATERIALY[obok(w, x, y)]; if (!r) return null;
+    return s.obrys && odSwiatla(x, y) && pusty(w, x, y - 1) && pusty(w, x - 1, y) ? mieszaj(r[6], r[5], 0.75) : r[6];
+  }
+
   // mapa (po sprawdz) → płótno 16×skala; ta sama mapa zawsze daje ten sam obraz
-  function rysuj(m, skala = 2) {
-    let z = [...m.join('')].reduce((a, c) => (a * 31 + c.charCodeAt(0)) % 2147483647, 7) || 7;
-    const los = () => (z = (z * 16807) % 2147483647) / 2147483647;
+  function rysuj(m, skala = 2, nr = styl(m)) {
     const c = document.createElement('canvas'); c.width = c.height = N * skala;
-    const x = c.getContext('2d');
+    const x = c.getContext('2d'), w = bezDetali(m), s = STYLE[nr], o = odcienie(w, s);
     for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
       const ch = m[py][px];
-      const kolor = ch === '.' ? obrys(m, px, py) : ch in PLASKIE ? PLASKIE[ch] : MATERIALY[ch][1 + ton(m, px, py)];
+      const kolor = ch === '.' ? obrys(w, px, py, s)
+        : ch === '#' ? (MATERIALY[w[py][px]] || MATERIALY.d)[7] : PLASKIE[ch] || ton(MATERIALY[ch], o[py][px]);
       if (!kolor) continue;
-      const [R, G, B] = hex(kolor).map(v => Math.max(0, Math.min(255, v + Math.round((los() - 0.5) * 6)))); // lekki szum jak w paczce
-      x.fillStyle = `rgb(${R},${G},${B})`; x.fillRect(px * skala, py * skala, skala, skala);
+      x.fillStyle = kolor; x.fillRect(px * skala, py * skala, skala, skala);
     }
     return c;
   }
 
-  return { MATERIALY, PLASKIE, sprawdz, rysuj };
+  return { MATERIALY, PLASKIE, STYLE, styl, sprawdz, rysuj };
 })();
 if (typeof module !== 'undefined') module.exports = PixelStyl;

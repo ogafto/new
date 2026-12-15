@@ -306,6 +306,16 @@ const SCHEMA = [
     disabled INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
   )`,
+  // Pixel icon: wrzucone ikony (wzor) i ich przeróbki (mapa); *_on = wzorzec dla AI
+  `CREATE TABLE IF NOT EXISTS icon_samples (
+    id TEXT PRIMARY KEY,
+    nazwa TEXT NOT NULL,
+    wzor TEXT NOT NULL,
+    mapa TEXT NOT NULL,
+    wzor_on INTEGER NOT NULL DEFAULT 0,
+    mapa_on INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  )`,
 ];
 
 // kolumny dodane później — dopisywane do istniejących baz
@@ -315,7 +325,7 @@ const SCHEMA = [
  * dokleja się automatycznie.
  */
 const PREFIX = "afto_";
-const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers", "icon_keys"];
+const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers", "icon_keys", "icon_samples"];
 // tylko odwołania do tabel (po FROM/JOIN/INTO/UPDATE/…), nie aliasy kolumn typu „COUNT(*) pageviews”
 const TABLE_RE = new RegExp(`\\b(FROM|JOIN|INTO|UPDATE|EXISTS|REFERENCES|ON|TABLE)(\\s+)(${TABLES.join("|")})\\b`, "gi");
 export const sql = (q: string) => q.replace(TABLE_RE, (_, kw, sp, t) => `${kw}${sp}${PREFIX}${t}`);

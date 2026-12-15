@@ -292,7 +292,7 @@ const SCHEMA = [
   `CREATE INDEX IF NOT EXISTS afto_payments_status ON payments(status, created_at)`,
   `CREATE INDEX IF NOT EXISTS afto_payments_session ON payments(stripe_session)`,
   `CREATE INDEX IF NOT EXISTS afto_expenses_date ON expenses(date)`,
-  // Pixel icon: kody dostępu do generowania z AI (sprzedawane na Discordzie, tworzone w panelu)
+  // Pixel icon i Pixel ramki: kody dostępu do generowania z AI (sprzedawane na Discordzie, tworzone w panelu); kind mówi, do czego jest kod
   `CREATE TABLE IF NOT EXISTS icon_keys (
     id TEXT PRIMARY KEY,
     code TEXT NOT NULL UNIQUE,
@@ -339,6 +339,7 @@ const COLUMNS: Record<string, Record<string, string>> = {
   payments: { offer_id: "TEXT", kind: "TEXT" },
   cms_sites: { secret_key: "TEXT", last_seen: "INTEGER", last_origin: "TEXT", schema_at: "INTEGER" },
   cms_collections: { item: "TEXT", hint: "TEXT", seeded: "INTEGER" },
+  icon_keys: { kind: "TEXT NOT NULL DEFAULT 'ikony'" },
 };
 
 async function migrate(client: Client) {
@@ -350,7 +351,7 @@ async function migrate(client: Client) {
 }
 
 // podbij przy zmianie schematu — serwer dev przeładuje połączenie i dopisze tabele
-const VERSION = 16;
+const VERSION = 17;
 const g = globalThis as unknown as { __afto_db?: Promise<Client>; __afto_v?: number };
 
 async function init() {

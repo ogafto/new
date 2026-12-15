@@ -87,9 +87,9 @@ export async function POST(req: Request) {
   // płatny dostęp: kod z ciasteczka (limit ikon, dni, 15 s przerwy) albo admin bez limitu
   const fix = !!b.poprawka;
   const u = await currentUser();
-  const k = u && isAdmin(u) ? null : await keyFromCookie();
+  const k = u && isAdmin(u) ? null : await keyFromCookie("ikony");
   if (!(u && isAdmin(u))) {
-    const problem = keyProblem(k);
+    const problem = keyProblem(k, "ikony");
     if (!k) return blad("Generowanie z AI wymaga kodu dostępu", 401);
     if (problem) return blad(problem, 403);
     if (!(await claim(k, fix))) {

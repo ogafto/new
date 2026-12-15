@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pixel ramki</title>
+<link rel="stylesheet" href="../afto.css">
+<style>
+/* układ generatora ramek, ten sam co w generatorze ikon; wspólne elementy (kolory, kapsuły, kafelki) są w ../afto.css */
+body{overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
+.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 4px;display:grid;align-content:start;gap:12px}
+.karta{padding:14px;display:grid;gap:12px}
+.pod{color:var(--muted);font-size:13px;margin:0 4px}
+.pod.zle{color:#ff8f80}
+.karta.pod{margin:0}
+.pod a{color:#a996ff}
+[hidden]{display:none!important}
+.siatka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.siatka .chip{display:grid;place-items:center;aspect-ratio:2;padding:8px}
+.siatka .chip canvas{width:100%;height:100%;object-fit:contain}
+#duzy{image-rendering:pixelated;image-rendering:crisp-edges}
+.barwy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:64px}
+.barwy .hexk{width:34px;height:34px}
+.barwy .hexk:focus-within{outline:2px solid var(--accent-2);outline-offset:3px}
+.barwy .btn{height:34px;padding:0 12px;margin-left:auto;font-size:13px}
+/* podgląd i pobieranie po prawej */
+.scena{display:flex;flex-direction:column;gap:16px;min-height:0;padding:14px 14px 14px 0}
+.szach{flex:1;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:28px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
+#duzy{display:block;flex:none}
+.nazwa{color:var(--muted);font-size:14px}
+.wynik{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border-radius:28px}
+.wym{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;margin-right:auto;padding-left:6px}
+.wynik .btn{height:46px}
+/* telefon: podgląd przyklejony u góry, pod nim ustawienia, na końcu pobieranie */
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
+  .scena{display:contents}
+  .szach{order:-1;position:sticky;top:0;z-index:2;flex:none;height:30vh;min-height:190px;gap:10px;padding:12px;border-width:0 0 1px;border-radius:0}
+  .panel{order:1;margin:12px 10px;padding:12px;border-radius:24px}
+  .tresc{overflow:visible}
+  .wynik{order:2;margin:0 10px 16px;border-radius:24px}
+  .wynik .seg{flex:1 1 100%}
+  .wynik .btn{flex:1}
+  .wym{flex:1 1 100%;padding:0 6px}
+}
+/* na afto.works/narzedzia: bez tła ramki, panel, podgląd i pobieranie to osobne kafelki */
+.w-ramce body{background:none}
+.w-ramce .app{gap:16px}
+.w-ramce .panel{margin:0}
+.w-ramce .scena{padding:0}
+@media (max-width:820px){.w-ramce .szach{border-width:1px;border-radius:24px}.w-ramce .panel{margin:12px 0}.w-ramce .wynik{margin:0 0 16px}}
+</style>
+<script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="tresc">
+      <div class="tyt">Generuj z AI</div>
+      <form class="karta" id="kod" hidden>
+        <p class="pod">Generowanie z AI jest płatne. Kod dostępu kupisz na <a href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Discordzie</a>.</p>
+        <div class="pole"><input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu"></div>
+        <button class="btn glowny" id="aktywuj">Aktywuj kod</button>
+        <p class="pod" id="kod-stan" aria-live="polite"></p>
+      </form>
+      <form class="karta" id="gen" hidden>
+        <div class="pole"><input type="text" id="opis" maxlength="160" placeholder="np. piracki statek, niebieski i złoty" autocomplete="off" aria-label="Opis ramki"></div>
+        <button class="btn glowny" id="generuj">Generuj</button>
+        <p class="pod" id="stan" aria-live="polite">Opisz klimat, kształt i kolory. AI ułoży ramkę od nowa.</p>
+      </form>
+      <div class="tyt">Format</div>
+      <div class="seg" data-k="format" role="group" aria-label="Format ramki"><button type="button" data-v="embed">Embed</button><button type="button" data-v="szeroka">16:9</button><button type="button" data-v="kwadrat">Kwadrat</button></div>
+      <div class="tyt">Kolory</div>
+      <div class="karta barwy" id="barwy"></div>
+      <div class="tyt" id="t-moje" hidden>Wygenerowane</div>
+      <div class="siatka" id="moje" hidden></div>
+      <div class="tyt">Gotowe ramki</div>
+      <div class="siatka" id="gotowe"></div>
+    </div>
+  </aside>
+  <main class="scena">
+    <div class="szach tlo-sceny">
+      <canvas id="duzy" aria-label="Podgląd ramki"></canvas>
+      <span class="nazwa" id="nazwa"></span>
+    </div>
+    <section class="karta wynik">
+      <div class="seg" data-k="skala" role="group" aria-label="Rozmiar pliku"><button type="button" data-v="1">×1</button><button type="button" data-v="2">×2</button><button type="button" data-v="4">×4</button><button type="button" data-v="8">×8</button></div>
+      <span class="wym" id="wym"></span>
+      <button class="btn glowny" id="png">Pobierz PNG</button>
+      <button class="btn" id="kopiuj">Kopiuj obrazek</button>
+    </section>
+  </main>
+</div>
+<script src="../kolor.js"></script>
+<script src="ramka.js"></script>
+<script>
+const $ = s => document.querySelector(s);
+const KLUCZ = 'afto-pixel-ramki-2';
+let GOTOWE = [];
+const S = Object.assign({ skala: '4', format: 'embed', wyb: 'gotowe:0', ramka: null, moje: [] }, (() => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch (e) { return {}; } })());
+const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
+
+const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
+const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
+const nazwaPliku = () => 'ramka-' + (S.ramka.nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
+const plik = () => doBloba(PixelRamka.rysuj(S.ramka, S.format, +S.skala));
+const zListy = wyb => { const [z, i] = wyb.split(':'); return (z === 'moje' ? S.moje : GOTOWE)[i]; };
+
+function rysuj() {
+  if (!S.ramka) return;
+  const d = $('#duzy'), sz = $('.szach'), o = PixelRamka.rysuj(S.ramka, S.format), gest = devicePixelRatio || 1, st = getComputedStyle(sz);
+  const miejsce = [sz.clientWidth - 2 * parseFloat(st.paddingLeft), sz.clientHeight - 2 * parseFloat(st.paddingTop) - 40];
+  // skala całkowita w pikselach ekranu, żeby każdy piksel ramki był tak samo duży; na telefonie byłaby za mała, więc tam wypełnia szerokość
+  const s = Math.min(miejsce[0] / o.width, miejsce[1] / o.height) * gest, k = s < 2 ? 4 : Math.floor(s);
+  d.width = o.width * k; d.height = o.height * k; d.style.width = o.width * (s < 2 ? s : k) / gest + 'px'; d.style.imageRendering = s < 2 ? 'auto' : '';
+  const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, d.width, d.height);
+  $('#nazwa').textContent = S.ramka.nazwa;
+  $('#wym').textContent = `${o.width * S.skala} × ${o.height * S.skala} px`;
+}
+function kafle(el, lista, zrodlo) {
+  el.replaceChildren(...lista.map((r, i) => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = `${zrodlo}:${i}`;
+    b.setAttribute('aria-label', r.nazwa); b.title = r.nazwa; b.append(PixelRamka.rysuj(r, 'embed')); return b;
+  }));
+}
+const inne = () => JSON.stringify(S.ramka.materialy) !== JSON.stringify(zListy(S.wyb)?.materialy);
+// kółka z kolorami budujemy tylko przy zmianie ramki: otwarte okienko koloru trzyma się swojego pola
+function barwy() {
+  $('#barwy').replaceChildren(...S.ramka.materialy.map((m, i) => {
+    const l = document.createElement('label'), p = document.createElement('input'); l.className = 'hexk'; l.style.setProperty('--c', m.kolor);
+    p.type = 'color'; p.value = m.kolor; p.dataset.i = i; p.setAttribute('aria-label', `Kolor ${i + 1}`); l.append(p); return l;
+  }), Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'cofnij', textContent: 'Przywróć', hidden: !inne() }));
+}
+function ui() {
+  $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
+  document.querySelectorAll('.siatka .chip').forEach(b => { const on = b.dataset.z === S.wyb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+function zmien(p) { Object.assign(S, p); zapisz(); rysuj(); ui(); }
+function wybierz(wyb) { zmien({ wyb, ramka: structuredClone(zListy(wyb)) }); barwy(); }
+
+$('#barwy').addEventListener('input', e => {
+  if (e.target.type !== 'color') return;
+  S.ramka.materialy[e.target.dataset.i].kolor = e.target.value; e.target.parentNode.style.setProperty('--c', e.target.value);
+  zapisz(); rysuj(); $('#cofnij').hidden = !inne();
+});
+
+// AI zwraca tylko projekt ramki (z czego ma się składać), rysuje zawsze ten sam silnik ramka.js
+const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
+const skrot = r => [r.naroznik.typ, r.naroznik.dol, r.podklad.typ, r.prog?.typ || 'brak', r.opaski.typ, ...r.listwa.pasy.map(p => p.wzor), ...r.srodek.map(s => s.typ), ...new Set(r.ozdoby.map(o => o.typ))].join(' ');
+$('#gen').addEventListener('submit', async e => {
+  e.preventDefault();
+  const opis = $('#opis').value.trim(), b = $('#generuj');
+  if (opis.length < 2) return stan('Opisz ramkę, np. „piracki statek, niebieski i złoty”.', true);
+  b.disabled = true; stan('AI układa ramkę, to potrwa do minuty…');
+  try {
+    const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, byly: S.moje.slice(0, 3).map(skrot) }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
+    S.moje = [j.ramka, ...S.moje].slice(0, 12); kafle($('#moje'), S.moje, 'moje'); wybierz('moje:0');
+    b.disabled = false; await dostep(null, 'Gotowe! ');
+  } catch (er) {
+    b.disabled = false;
+    if (er.kod) dostep(null, '', er.message);
+    else stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : er.message, true);
+  }
+});
+
+// Płatny dostęp jak w Pixel icon: kod na ramki z Discorda (serwer pamięta go w ciasteczku), limit ramek i przerwa między nimi
+const KOD = '/api/ikona/kod?co=ramki';
+let odlicz = 0;
+function odliczaj(ms) {
+  const b = $('#generuj'), koniec = Date.now() + ms; clearInterval(odlicz);
+  const tik = () => { const s = Math.ceil((koniec - Date.now()) / 1000); b.disabled = s > 0; b.textContent = s > 0 ? `Generuj (${s} s)` : 'Generuj'; if (s <= 0) clearInterval(odlicz); };
+  tik(); odlicz = setInterval(tik, 250);
+}
+const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
+async function dostep(d, przed = '', blad = '') {
+  d = d || await fetch(KOD).then(r => r.json()).catch(() => ({ dostep: false }));
+  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep;
+  if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
+  if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
+  stan(`${przed}Zostało ramek: ${d.left}, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
+  if (d.wait) odliczaj(d.wait);
+}
+$('#kod').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('#aktywuj'); b.disabled = true; kodStan('');
+  try {
+    const r = await fetch(KOD, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
+    else dostep(j, 'Kod aktywny! ');
+  } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
+  b.disabled = false;
+});
+dostep();
+
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.z) wybierz(b.dataset.z);
+  else if (b.id === 'cofnij') wybierz(S.wyb);
+  else if (b.dataset.v) zmien({ [b.parentNode.dataset.k]: b.dataset.v });
+  else if (b.id === 'png' && S.ramka) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await plik()); a.download = nazwaPliku(); a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
+  } else if (b.id === 'kopiuj' && S.ramka) {
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': plik() })]); mig(b, 'Skopiowano'); }
+    catch (er) { mig(b, 'Nie udało się'); }
+  }
+});
+
+fetch('gotowe.json').then(r => r.json()).then(g => {
+  GOTOWE = g; kafle($('#gotowe'), GOTOWE, 'gotowe'); kafle($('#moje'), S.moje, 'moje');
+  if (!zListy(S.wyb)) S.wyb = 'gotowe:0';
+  // zapisana gotowa ramka mogła się od tego czasu zmienić: zostaje tylko wtedy, gdy różni się samymi kolorami
+  const bezBarw = r => JSON.stringify({ ...r, materialy: 0 });
+  if (!S.ramka || (S.wyb.startsWith('gotowe') && bezBarw(S.ramka) !== bezBarw(zListy(S.wyb)))) S.ramka = structuredClone(zListy(S.wyb));
+  rysuj(); barwy(); ui();
+});
+new ResizeObserver(rysuj).observe($('.szach'));
+</script>
+</body>
+</html>

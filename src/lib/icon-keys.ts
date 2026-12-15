@@ -3,12 +3,16 @@ import { all, one, run } from "./db";
 import { id, inviteCode, normalizeCode } from "./auth/crypto";
 
 /*
- * Płatny dostęp do Pixel icon (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
- * Kod działa przez `days` dni od wpisania na stronie, na najwyżej `max_icons` ikon, z przerwą COOLDOWN między ikonami.
- * Gotowe ikony w generatorze zostają darmowe, płatne jest tylko zapytanie do AI.
+ * Płatny dostęp do Pixel icon i Pixel ramek (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
+ * Kod jest do jednego generatora (`kind`) i działa przez `days` dni od wpisania na stronie, na najwyżej `max_icons` ikon
+ * albo ramek, z przerwą COOLDOWN między nimi. Gotowe ikony i ramki zostają darmowe, płatne jest tylko zapytanie do AI.
  */
 
-export const ICON_COOKIE = "afto_ikona";
+export type Kind = "ikony" | "ramki";
+export const isKind = (v: unknown): v is Kind => v === "ikony" || v === "ramki";
+// osobne ciasteczka, żeby jedna osoba mogła mieć naraz kod na ikony i kod na ramki
+export const KEY_COOKIE: Record<Kind, string> = { ikony: "afto_ikona", ramki: "afto_ramka" };
+const CZEGO: Record<Kind, string> = { ikony: "ikon", ramki: "ramek" };
 export const COOLDOWN = 15_000;
 const DAY = 86_400_000;
 // poprawki (2. i 3. próba tej samej ikony po nieudanej kontroli stylu) nie liczą się do limitu, ale tylko zaraz po generowaniu
@@ -18,6 +22,7 @@ const MAX_FIXES = 2;
 export type IconKey = {
   id: string;
   code: string;
+  kind: Kind;
   note: string | null;
   days: number;
   max_icons: number;
@@ -33,12 +38,13 @@ export const showCode = (c: string) => `${c.slice(0, 4)}-${c.slice(4)}`;
 export const expiresAt = (k: IconKey) => (k.activated_at ? Number(k.activated_at) + Number(k.days) * DAY : null);
 
 // dlaczego kod nie działa (null, gdy działa)
-export function keyProblem(k: IconKey | null, now = Date.now()) {
+export function keyProblem(k: IconKey | null, kind: Kind, now = Date.now()) {
   if (!k) return "Nie ma takiego kodu";
+  if (k.kind !== kind) return `To kod do ${k.kind === "ramki" ? "Pixel ramek" : "Pixel icon"}, wpisz go w tamtej zakładce`;
   if (k.disabled) return "Ten kod jest wyłączony";
   const exp = expiresAt(k);
   if (exp && exp <= now) return "Ten kod wygasł";
-  if (k.used >= k.max_icons) return "Limit ikon na tym kodzie się skończył";
+  if (k.used >= k.max_icons) return `Limit ${CZEGO[kind]} na tym kodzie się skończył`;
   return null;
 }
 
@@ -52,8 +58,8 @@ export function keyInfo(k: IconKey, now = Date.now()) {
 
 export const findKey = (code: string) => one<IconKey>("SELECT * FROM icon_keys WHERE code = ?", [normalizeCode(code)]);
 
-export async function keyFromCookie() {
-  const c = (await cookies()).get(ICON_COOKIE)?.value;
+export async function keyFromCookie(kind: Kind) {
+  const c = (await cookies()).get(KEY_COOKIE[kind])?.value;
   return c ? findKey(c) : null;
 }
 
@@ -64,7 +70,7 @@ export async function activate(k: IconKey, now = Date.now()) {
   return { ...k, activated_at: now };
 }
 
-// Zajmuje jedną ikonę (albo poprawkę ostatniej). Jedno UPDATE z warunkami, więc równoległe zapytania nie ominą limitu ani przerwy.
+// Zajmuje jedną ikonę lub ramkę (albo poprawkę ostatniej ikony). Jedno UPDATE z warunkami, więc równoległe zapytania nie ominą limitu ani przerwy.
 export async function claim(k: IconKey, fix: boolean, now = Date.now()) {
   const r = fix
     ? await run("UPDATE icon_keys SET fixes = fixes + 1 WHERE id = ? AND disabled = 0 AND fixes < ? AND last_at > ?", [k.id, MAX_FIXES, now - FIX_WINDOW])
@@ -77,7 +83,7 @@ export async function claim(k: IconKey, fix: boolean, now = Date.now()) {
   return r.rowsAffected === 1;
 }
 
-// AI nie narysowało ikony: nie liczymy jej do limitu (przerwa zostaje)
+// AI nie narysowało ikony albo ramki: nie liczymy jej do limitu (przerwa zostaje)
 export const refund = (k: IconKey) => run("UPDATE icon_keys SET used = used - 1 WHERE id = ? AND used > 0", [k.id]);
 
 // panel: zwykłe obiekty dla komponentu klienta + chwila odczytu (do statusu „aktywny / wygasł”)
@@ -86,6 +92,7 @@ export async function panelKeys() {
   const keys = rows.map((k) => ({
     id: k.id,
     code: showCode(k.code),
+    kind: k.kind,
     note: k.note,
     used: Number(k.used),
     max: Number(k.max_icons),
@@ -97,10 +104,14 @@ export async function panelKeys() {
   return { keys, now: Date.now() };
 }
 
-export async function createKey(note: string, days: number, maxIcons: number) {
+export async function createKey(kind: Kind, note: string, days: number, max: number) {
   const code = normalizeCode(inviteCode());
-  await run("INSERT INTO icon_keys (id, code, note, days, max_icons, created_at) VALUES (?, ?, ?, ?, ?, ?)", [id(), code, note || null, days, maxIcons, Date.now()]);
+  await run("INSERT INTO icon_keys (id, code, kind, note, days, max_icons, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)", [id(), code, kind, note || null, days, max, Date.now()]);
   return code;
 }
 
 export const setKeyDisabled = (keyId: string, off: boolean) => run("UPDATE icon_keys SET disabled = ? WHERE id = ?", [off ? 1 : 0, keyId]);
+
+// Na localhoście generujesz bez kodu i logowania, ale tylko ze strony otwartej tutaj: obca strona ani inny komputer w sieci nie wyda pieniędzy z klucza.
+export const naLocalhoscie = (req: Request) =>
+  process.env.NODE_ENV === "development" && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.get("host") ?? "") && req.headers.get("sec-fetch-site") === "same-origin";

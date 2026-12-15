@@ -2,9 +2,13 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { newKey, toggleKey } from "@/app/panel/admin/ikony/actions";
-import { Badge, Btn, Card, CardHead, Empty, field, ICONS, Label } from "./kit";
+import type { Kind } from "@/lib/icon-keys";
+import { Badge, Btn, Card, CardHead, Empty, field, ICONS, Label, Tabs } from "./kit";
 
-type Key = { id: string; code: string; note: string | null; used: number; max: number; days: number; expires: number | null; last: number | null; disabled: boolean };
+// shortcut: 15 ramek to propozycja, zmień po ustaleniu ceny ramek
+const LIMIT: Record<Kind, number> = { ikony: 400, ramki: 15 };
+
+type Key = { id: string; code: string; kind: Kind; note: string | null; used: number; max: number; days: number; expires: number | null; last: number | null; disabled: boolean };
 
 const date = (t: number) => new Date(t).toLocaleDateString("pl-PL", { day: "numeric", month: "short" });
 const time = (t: number) => new Date(t).toLocaleString("pl-PL", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -34,11 +38,14 @@ function status(k: Key, now: number): [string, "default" | "green" | "amber" | "
 export default function IconKeys({ keys, now }: { keys: Key[]; now: number }) {
   const [state, action, pending] = useActionState(newKey, undefined);
   const [busy, start] = useTransition();
+  const [kind, setKind] = useState<Kind>("ikony");
   return (
     <div className="grid items-start gap-4 xl:grid-cols-[360px_1fr]">
       <Card>
-        <CardHead title="Nowy kod" sub="Domyślnie tydzień i 400 ikon" />
+        <CardHead title="Nowy kod" sub={kind === "ramki" ? `Domyślnie tydzień i ${LIMIT.ramki} ramek` : `Domyślnie tydzień i ${LIMIT.ikony} ikon`} />
         <form action={action} className="space-y-4">
+          <input type="hidden" name="kind" value={kind} />
+          <Tabs id="rodzaj-kodu" value={kind} onChange={setKind} items={[{ value: "ikony", label: "Pixel icon" }, { value: "ramki", label: "Pixel ramki" }]} />
           <Label label="Dla kogo" hint="Np. nick z Discorda, żeby wiedzieć, czyj to kod.">
             <input name="note" maxLength={80} className={`${field} h-11`} />
           </Label>
@@ -46,8 +53,8 @@ export default function IconKeys({ keys, now }: { keys: Key[]; now: number }) {
             <Label label="Dni">
               <input name="days" type="number" min={1} max={365} defaultValue={7} required className={`${field} h-11`} />
             </Label>
-            <Label label="Limit ikon">
-              <input name="max" type="number" min={1} max={5000} defaultValue={400} required className={`${field} h-11`} />
+            <Label label={kind === "ramki" ? "Limit ramek" : "Limit ikon"}>
+              <input key={kind} name="max" type="number" min={1} max={5000} defaultValue={LIMIT[kind]} required className={`${field} h-11`} />
             </Label>
           </div>
           {state?.error && <p className="text-[13px] text-red-300">{state.error}</p>}
@@ -76,10 +83,11 @@ export default function IconKeys({ keys, now }: { keys: Key[]; now: number }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono text-[15px] tracking-[0.06em]">{k.code}</span>
+                      <Badge tone={k.kind === "ramki" ? "accent" : "default"}>{k.kind === "ramki" ? "Ramki" : "Ikony"}</Badge>
                       <Badge tone={tone}>{label}</Badge>
                     </div>
                     <p className="mt-1 truncate text-[13px] text-dim">
-                      {k.note || "bez notatki"} · {k.used} / {k.max} ikon{k.last ? ` · ostatnio ${time(k.last)}` : ""}
+                      {k.note || "bez notatki"} · {k.used} / {k.max} {k.kind === "ramki" ? "ramek" : "ikon"}{k.last ? ` · ostatnio ${time(k.last)}` : ""}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">

@@ -115,7 +115,7 @@ export default function ToolsIndex({ tools }: { tools: Tool[] }) {
                   aria-selected={on}
                   aria-controls={`tool-${t.key}`}
                   onClick={() => pick(t.key)}
-                  className={`relative flex items-center justify-center rounded-full px-4 py-3 whitespace-nowrap transition-colors duration-500 md:px-6 ${on ? "text-bg" : "text-muted hover:text-ink"}`}
+                  className={`relative flex items-center justify-center rounded-full px-4 py-3 whitespace-nowrap last:odd:col-span-2 transition-colors duration-500 md:px-6 ${on ? "text-bg" : "text-muted hover:text-ink"}`}
                 >
                   {on && <motion.span layoutId="tool-pill" className="absolute inset-0 rounded-full bg-ink" transition={{ duration: 0.6, ease }} aria-hidden />}
                   <span className="relative text-[15px] leading-tight font-medium">{t.name}</span>

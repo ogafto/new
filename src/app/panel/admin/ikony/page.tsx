@@ -6,7 +6,7 @@ import { PageHead } from "@/components/panel/kit";
 import IconKeys from "@/components/panel/IconKeys";
 import IconSamples from "@/components/panel/IconSamples";
 
-export const metadata: Metadata = { title: "Pixel icon" };
+export const metadata: Metadata = { title: "Pixel icon i ramki" };
 
 export default async function IconKeysPage() {
   await requireAdmin();
@@ -14,8 +14,8 @@ export default async function IconKeysPage() {
   return (
     <>
       <PageHead
-        title="Pixel icon"
-        text="Kody dostępu do generowania ikon z AI. Po wpłacie na Discordzie utwórz kod i wyślij go kupującemu. Dni liczą się od wpisania kodu na stronie."
+        title="Pixel icon i ramki"
+        text="Kody dostępu do generowania ikon i ramek z AI. Po wpłacie na Discordzie utwórz kod i wyślij go kupującemu. Dni liczą się od wpisania kodu na stronie."
       />
       <IconKeys keys={keys} now={now} />
       <IconSamples samples={samples} />

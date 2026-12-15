@@ -51,7 +51,7 @@ function Live() {
 const LINKS = [
   { href: "/panel/admin/analityka", label: "Statystyki", icon: ICONS.chart },
   { href: "/panel/admin/portfolio", label: "Portfolio", icon: ICONS.grid },
-  { href: "/panel/admin/ikony", label: "Pixel icon", icon: ICONS.key },
+  { href: "/panel/admin/ikony", label: "Pixel icon i ramki", icon: ICONS.key },
 ];
 
 function NavItem({ l, on, big = false, layout }: { l: (typeof LINKS)[number]; on: boolean; big?: boolean; layout: string }) {

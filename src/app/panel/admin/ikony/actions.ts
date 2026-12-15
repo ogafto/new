@@ -2,10 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
-import { createKey, setKeyDisabled, showCode } from "@/lib/icon-keys";
+import { createKey, isKind, setKeyDisabled, showCode } from "@/lib/icon-keys";
 import { deleteSample, setSample, type SampleSide } from "@/lib/icon-samples";
 
-/* Pixel icon w panelu: tworzenie i wyłączanie kodów dostępu do generowania z AI, wybór wzorców dla AI. */
+/* Pixel icon i Pixel ramki w panelu: tworzenie i wyłączanie kodów dostępu do generowania z AI, wybór wzorców dla AI. */
 
 export type KeyState = { error?: string; code?: string } | undefined;
 
@@ -16,10 +16,12 @@ const num = (f: FormData, k: string, min: number, max: number) => {
 
 export async function newKey(_: KeyState, f: FormData): Promise<KeyState> {
   await requireAdmin();
+  const kind = f.get("kind");
+  if (!isKind(kind)) return { error: "Wybierz, do czego ma być kod" };
   const days = num(f, "days", 1, 365), max = num(f, "max", 1, 5000);
   if (!days) return { error: "Dni: od 1 do 365" };
-  if (!max) return { error: "Limit ikon: od 1 do 5000" };
-  const code = await createKey(String(f.get("note") ?? "").trim().slice(0, 80), days, max);
+  if (!max) return { error: "Limit: od 1 do 5000" };
+  const code = await createKey(kind, String(f.get("note") ?? "").trim().slice(0, 80), days, max);
   revalidatePath("/panel/admin/ikony");
   return { code: showCode(code) };
 }

@@ -7,4 +7,5 @@ export const tools: Tool[] = [
   { key: "pikselowy", name: "Napis pikselowy", src: "/tools/generator-napisow/index.html" },
   { key: "prefixy", name: "Prefixy", src: "/tools/generator-prefixow/index.html" },
   { key: "pixel-icon", name: "Pixel icon", src: "/tools/generator-ikon/index.html" },
+  { key: "pixel-ramki", name: "Pixel ramki", src: "/tools/generator-ramek/index.html" },
 ];

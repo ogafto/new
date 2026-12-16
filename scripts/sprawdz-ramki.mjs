@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 
-const PixelRamka = createRequire(import.meta.url)("../public/tools/generator-ramek/ramka.js");
+const PixelRamka = createRequire(import.meta.url)("../src/lib/pixel/ramka.js");
 // gotowe ramki ze strony i wzorce dla AI
-const gotowe = ["../public/tools/generator-ramek/gotowe.json", "../src/app/api/ramka/wzorce.json"].flatMap((p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url))));
+const gotowe = ["../src/lib/pixel/ramki.json", "../src/app/api/ramka/wzorce.json"].flatMap((p) => JSON.parse(fs.readFileSync(new URL(p, import.meta.url))));
 
 // śmieci zamiast projektu też mają dać ramkę, bo projekt pisze AI
 const smieci = [
@@ -37,6 +37,7 @@ for (const format of Object.keys(PixelRamka.FORMATY)) {
 }
 for (const spec of gotowe) {
   const p = PixelRamka.popraw(spec);
+  assert.deepEqual(PixelRamka.popraw(JSON.parse(JSON.stringify(p))), p, `${spec.nazwa}: ramka zapisana w bazie różni się od wygenerowanej`);
   for (const k of ["ozdoby", "srodek", "rysunki", "materialy"]) assert.equal(p[k].length, spec[k].length, `${spec.nazwa}: gubi ${k}`);
   assert.equal(p.naroznik.dol, spec.naroznik.dol, `${spec.nazwa}: zły dolny narożnik`);
   for (const [i, q] of p.rysunki.entries()) assert.equal(q.miejsca.length, spec.rysunki[i].miejsca.length, `${spec.nazwa}: rysunek gubi miejsce`);

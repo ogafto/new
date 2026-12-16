@@ -19,7 +19,7 @@ body{overflow:hidden}
 [hidden]{display:none!important}
 .siatka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .siatka .chip{display:grid;place-items:center;aspect-ratio:2;padding:8px}
-.siatka .chip canvas{width:100%;height:100%;object-fit:contain}
+.siatka .chip img{width:100%;height:100%;object-fit:contain}
 #duzy{image-rendering:pixelated;image-rendering:crisp-edges}
 .barwy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:64px}
 .barwy .hexk{width:34px;height:34px}
@@ -95,43 +95,59 @@ body{overflow:hidden}
   </main>
 </div>
 <script src="../kolor.js"></script>
-<script src="ramka.js"></script>
 <script>
 const $ = s => document.querySelector(s);
-const KLUCZ = 'afto-pixel-ramki-2';
+const KLUCZ = 'afto-pixel-ramki-3', STARY = 'afto-pixel-ramki-2';
+const odczyt = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
 let GOTOWE = [];
-const S = Object.assign({ skala: '4', format: 'embed', wyb: 'gotowe:0', ramka: null, moje: [] }, (() => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch (e) { return {}; } })());
+// wyb to id ramki: numer gotowej albo losowe id wygenerowanej; kolory to jej barwy po zmianach
+const S = Object.assign({ skala: '4', format: 'embed', wyb: '0', kolory: null, moje: [] }, odczyt(KLUCZ));
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
 
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
-const nazwaPliku = () => 'ramka-' + (S.ramka.nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
-const plik = () => doBloba(PixelRamka.rysuj(S.ramka, S.format, +S.skala));
-const zListy = wyb => { const [z, i] = wyb.split(':'); return (z === 'moje' ? S.moje : GOTOWE)[i]; };
+const nazwaPliku = () => 'ramka-' + (ramka().nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
+const ramka = () => [...S.moje, ...GOTOWE].find(r => r.id === S.wyb);
+
+// ramkę rysuje serwer, strona dostaje gotowy obrazek w prawdziwym rozmiarze i tylko go powiększa
+const adres = (id, format, kolory) => `/api/ramka?r=${id}&f=${format}` + (kolory ? '&k=' + kolory.map(k => k.slice(1)).join(',') : '');
+let obraz = null, wczytanie = null, czekaj = 0;
+function pobierz() {
+  clearTimeout(czekaj);
+  if (!ramka() || !S.kolory) return; // lista gotowych jeszcze się wczytuje
+  const o = new Image(); o.src = adres(S.wyb, S.format, inne() && S.kolory);
+  const p = wczytanie = o.decode().then(() => { if (p === wczytanie) { obraz = o; rysuj(); } return o; });
+  p.catch(() => { if (p === wczytanie) $('#nazwa').textContent = 'Nie udało się wczytać ramki, odśwież stronę'; });
+  return p;
+}
+const plik = async () => {
+  const o = await pobierz(), c = document.createElement('canvas'); c.width = o.naturalWidth * S.skala; c.height = o.naturalHeight * S.skala;
+  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, c.width, c.height); return doBloba(c);
+};
 
 function rysuj() {
-  if (!S.ramka) return;
-  const d = $('#duzy'), sz = $('.szach'), o = PixelRamka.rysuj(S.ramka, S.format), gest = devicePixelRatio || 1, st = getComputedStyle(sz);
+  if (!obraz) return;
+  const d = $('#duzy'), sz = $('.szach'), o = { width: obraz.naturalWidth, height: obraz.naturalHeight }, gest = devicePixelRatio || 1, st = getComputedStyle(sz);
   const miejsce = [sz.clientWidth - 2 * parseFloat(st.paddingLeft), sz.clientHeight - 2 * parseFloat(st.paddingTop) - 40];
   // skala całkowita w pikselach ekranu, żeby każdy piksel ramki był tak samo duży; na telefonie byłaby za mała, więc tam wypełnia szerokość
   const s = Math.min(miejsce[0] / o.width, miejsce[1] / o.height) * gest, k = s < 2 ? 4 : Math.floor(s);
   d.width = o.width * k; d.height = o.height * k; d.style.width = o.width * (s < 2 ? s : k) / gest + 'px'; d.style.imageRendering = s < 2 ? 'auto' : '';
-  const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, d.width, d.height);
-  $('#nazwa').textContent = S.ramka.nazwa;
+  const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(obraz, 0, 0, d.width, d.height);
+  $('#nazwa').textContent = ramka().nazwa;
   $('#wym').textContent = `${o.width * S.skala} × ${o.height * S.skala} px`;
 }
-function kafle(el, lista, zrodlo) {
-  el.replaceChildren(...lista.map((r, i) => {
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = `${zrodlo}:${i}`;
-    b.setAttribute('aria-label', r.nazwa); b.title = r.nazwa; b.append(PixelRamka.rysuj(r, 'embed')); return b;
+function kafle(el, lista) {
+  el.replaceChildren(...lista.map(r => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = r.id;
+    b.setAttribute('aria-label', r.nazwa); b.title = r.nazwa; b.append(Object.assign(new Image(), { src: adres(r.id, 'embed'), alt: '', draggable: false })); return b;
   }));
 }
-const inne = () => JSON.stringify(S.ramka.materialy) !== JSON.stringify(zListy(S.wyb)?.materialy);
+const inne = () => S.kolory.join() !== ramka().kolory.join();
 // kółka z kolorami budujemy tylko przy zmianie ramki: otwarte okienko koloru trzyma się swojego pola
 function barwy() {
-  $('#barwy').replaceChildren(...S.ramka.materialy.map((m, i) => {
-    const l = document.createElement('label'), p = document.createElement('input'); l.className = 'hexk'; l.style.setProperty('--c', m.kolor);
-    p.type = 'color'; p.value = m.kolor; p.dataset.i = i; p.setAttribute('aria-label', `Kolor ${i + 1}`); l.append(p); return l;
+  $('#barwy').replaceChildren(...S.kolory.map((kolor, i) => {
+    const l = document.createElement('label'), p = document.createElement('input'); l.className = 'hexk'; l.style.setProperty('--c', kolor);
+    p.type = 'color'; p.value = kolor; p.dataset.i = i; p.setAttribute('aria-label', `Kolor ${i + 1}`); l.append(p); return l;
   }), Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'cofnij', textContent: 'Przywróć', hidden: !inne() }));
 }
 function ui() {
@@ -140,27 +156,26 @@ function ui() {
   document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function zmien(p) { Object.assign(S, p); zapisz(); rysuj(); ui(); }
-function wybierz(wyb) { zmien({ wyb, ramka: structuredClone(zListy(wyb)) }); barwy(); }
+function wybierz(wyb) { S.wyb = wyb; zmien({ kolory: [...ramka().kolory] }); pobierz(); barwy(); }
 
 $('#barwy').addEventListener('input', e => {
   if (e.target.type !== 'color') return;
-  S.ramka.materialy[e.target.dataset.i].kolor = e.target.value; e.target.parentNode.style.setProperty('--c', e.target.value);
-  zapisz(); rysuj(); $('#cofnij').hidden = !inne();
+  S.kolory[e.target.dataset.i] = e.target.value; e.target.parentNode.style.setProperty('--c', e.target.value);
+  zapisz(); $('#cofnij').hidden = !inne();
+  clearTimeout(czekaj); czekaj = setTimeout(pobierz, 120); // przeciąganie po polu barw nie wysyła zapytania na każdy ruch
 });
 
-// AI zwraca tylko projekt ramki (z czego ma się składać), rysuje zawsze ten sam silnik ramka.js
 const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
-const skrot = r => [r.naroznik.typ, r.naroznik.dol, r.podklad.typ, r.prog?.typ || 'brak', r.opaski.typ, ...r.listwa.pasy.map(p => p.wzor), ...r.srodek.map(s => s.typ), ...new Set(r.ozdoby.map(o => o.typ))].join(' ');
 $('#gen').addEventListener('submit', async e => {
   e.preventDefault();
   const opis = $('#opis').value.trim(), b = $('#generuj');
   if (opis.length < 2) return stan('Opisz ramkę, np. „piracki statek, niebieski i złoty”.', true);
   b.disabled = true; stan('AI układa ramkę, to potrwa do minuty…');
   try {
-    const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, byly: S.moje.slice(0, 3).map(skrot) }) });
+    const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, byly: S.moje.slice(0, 3).map(r => r.id) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
-    S.moje = [j.ramka, ...S.moje].slice(0, 12); kafle($('#moje'), S.moje, 'moje'); wybierz('moje:0');
+    S.moje = [j.ramka, ...S.moje].slice(0, 12); kafle($('#moje'), S.moje); wybierz(j.ramka.id);
     b.disabled = false; await dostep(null, 'Gotowe! ');
   } catch (er) {
     b.disabled = false;
@@ -180,11 +195,22 @@ function odliczaj(ms) {
 const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
 async function dostep(d, przed = '', blad = '') {
   d = d || await fetch(KOD).then(r => r.json()).catch(() => ({ dostep: false }));
-  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep;
+  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep; stare();
   if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
   if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
   stan(`${przed}Zostało ramek: ${d.left}, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
   if (d.wait) odliczaj(d.wait);
+}
+// ramki wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane projekty na id (do usunięcia po 31 stycznia 2027)
+let wymiana = false;
+async function stare() {
+  const moje = odczyt(STARY).moje; if (wymiana || !moje?.length) return;
+  wymiana = true;
+  try {
+    const r = await fetch('/api/ramka', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ramki: moje }) });
+    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ramki].slice(0, 12); zapisz(); localStorage.removeItem(STARY); kafle($('#moje'), S.moje); ui(); }
+  } catch (er) {}
+  wymiana = false;
 }
 $('#kod').addEventListener('submit', async e => {
   e.preventDefault();
@@ -203,25 +229,24 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.z) wybierz(b.dataset.z);
   else if (b.id === 'cofnij') wybierz(S.wyb);
-  else if (b.dataset.v) zmien({ [b.parentNode.dataset.k]: b.dataset.v });
-  else if (b.id === 'png' && S.ramka) {
+  else if (b.dataset.v) { zmien({ [b.parentNode.dataset.k]: b.dataset.v }); if (b.parentNode.dataset.k === 'format') pobierz(); }
+  else if (b.id === 'png' && obraz) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await plik()); a.download = nazwaPliku(); a.click();
+    try { a.href = URL.createObjectURL(await plik()); } catch (er) { return mig(b, 'Nie udało się'); }
+    a.download = nazwaPliku(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
-  } else if (b.id === 'kopiuj' && S.ramka) {
+  } else if (b.id === 'kopiuj' && obraz) {
     try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': plik() })]); mig(b, 'Skopiowano'); }
     catch (er) { mig(b, 'Nie udało się'); }
   }
 });
 
-fetch('gotowe.json').then(r => r.json()).then(g => {
-  GOTOWE = g; kafle($('#gotowe'), GOTOWE, 'gotowe'); kafle($('#moje'), S.moje, 'moje');
-  if (!zListy(S.wyb)) S.wyb = 'gotowe:0';
-  // zapisana gotowa ramka mogła się od tego czasu zmienić: zostaje tylko wtedy, gdy różni się samymi kolorami
-  const bezBarw = r => JSON.stringify({ ...r, materialy: 0 });
-  if (!S.ramka || (S.wyb.startsWith('gotowe') && bezBarw(S.ramka) !== bezBarw(zListy(S.wyb)))) S.ramka = structuredClone(zListy(S.wyb));
-  rysuj(); barwy(); ui();
-});
+fetch('/api/ramka').then(r => r.json()).then(g => {
+  GOTOWE = g; kafle($('#gotowe'), GOTOWE); kafle($('#moje'), S.moje);
+  if (!ramka()) S.wyb = '0';
+  if (S.kolory?.length !== ramka().kolory.length) S.kolory = [...ramka().kolory]; // gotowa ramka mogła się od tego czasu zmienić
+  pobierz(); barwy(); ui();
+}).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ramek, odśwież stronę'; });
 new ResizeObserver(rysuj).observe($('.szach'));
 </script>
 </body>

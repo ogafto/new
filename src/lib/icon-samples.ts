@@ -1,4 +1,5 @@
-import PixelStyl from "../../public/tools/generator-ikon/styl.js";
+import { ikonaPng } from "./pixel/obraz";
+import PixelStyl from "./pixel/styl.js";
 import { all, run } from "./db";
 import { id } from "./auth/crypto";
 
@@ -28,16 +29,16 @@ export async function examples() {
 
 export async function panelSamples() {
   const rows = await all<Row>("SELECT * FROM icon_samples ORDER BY (wzor_on + mapa_on > 0) DESC, created_at DESC LIMIT 60");
-  return rows.map((r) => ({
+  return Promise.all(rows.map(async (r) => ({
     id: r.id,
     nazwa: r.nazwa,
-    wzor: r.wzor.split("\n"),
-    mapa: r.mapa.split("\n"),
+    wzor: await ikonaPng(r.wzor.split("\n")),
+    mapa: await ikonaPng(r.mapa.split("\n")),
     wzorOn: !!r.wzor_on,
     mapaOn: !!r.mapa_on,
     wzorOk: PixelStyl.sprawdz(r.wzor.split("\n")).ok, // wrzucona ikona łamiąca zasady stylu uczyłaby AI błędów
     at: Number(r.created_at),
-  }));
+  })));
 }
 
 export const setSample = (sampleId: string, side: SampleSide, on: boolean) =>

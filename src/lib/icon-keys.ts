@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
 import { all, one, run } from "./db";
 import { id, inviteCode, normalizeCode } from "./auth/crypto";
+import { currentUser, isAdmin } from "./auth/session";
 
 /*
  * Płatny dostęp do Pixel icon i Pixel ramek (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
@@ -115,3 +116,11 @@ export const setKeyDisabled = (keyId: string, off: boolean) => run("UPDATE icon_
 // Na localhoście generujesz bez kodu i logowania, ale tylko ze strony otwartej tutaj: obca strona ani inny komputer w sieci nie wyda pieniędzy z klucza.
 export const naLocalhoscie = (req: Request) =>
   process.env.NODE_ENV === "development" && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.get("host") ?? "") && req.headers.get("sec-fetch-site") === "same-origin";
+
+// Czy ta osoba ma kupiony kod (także już wykorzystany) albo jest adminem. Nie sprawdza limitu: to do generowania służy keyProblem i claim.
+export async function kupiony(req: Request, kind: Kind) {
+  const u = await currentUser();
+  if ((u && isAdmin(u)) || (kind === "ramki" && naLocalhoscie(req))) return true;
+  const k = await keyFromCookie(kind);
+  return !!k && k.kind === kind && !k.disabled;
+}

@@ -1,15 +1,16 @@
 import Anthropic from "@anthropic-ai/sdk";
-import gotowe from "../../../../public/tools/generator-ikon/gotowe.json";
-import PixelStyl from "../../../../public/tools/generator-ikon/styl.js";
 import { currentUser, isAdmin } from "@/lib/auth/session";
-import { claim, keyFromCookie, keyInfo, keyProblem, refund } from "@/lib/icon-keys";
+import { claim, keyFromCookie, keyInfo, keyProblem, kupiony, refund } from "@/lib/icon-keys";
 import { examples, saveSample } from "@/lib/icon-samples";
+import gotowe from "@/lib/pixel/ikony.json";
+import { ikonaPng } from "@/lib/pixel/obraz";
+import PixelStyl from "@/lib/pixel/styl.js";
 
 /*
  * Pixel icon: Claude rysuje tylko mapę materiałów 16×16. Kolory, obrys i światło nakłada zawsze ten sam silnik
- * na stronie (public/tools/generator-ikon/styl.js), więc każda ikona ma styl afto bez względu na to, co narysuje AI.
+ * na serwerze (src/lib/pixel/styl.js), więc każda ikona ma styl afto bez względu na to, co narysuje AI. Strona dostaje gotowy obrazek.
  * Klucz API zostaje na serwerze: ANTHROPIC_API_KEY w .env.local / na Vercelu.
- * Wrzuconą ikonę strona zamienia na taką samą mapę (wczytaj.js), a AI rysuje jej odmianę.
+ * Wrzuconą ikonę /api/ikona/wczytaj zamienia na taką samą mapę, a AI rysuje jej odmianę.
  * Generowanie jest płatne: wymaga kodu dostępu (src/lib/icon-keys.ts) albo zalogowanego admina.
  */
 
@@ -67,6 +68,25 @@ const WIERSZ = /^[.wkroygbpmncsd#*1234]{16}$/;
 const blad = (tekst: string, status: number) => Response.json({ blad: tekst }, { status });
 const lista = (v: unknown, ile: number, dl: number) => (Array.isArray(v) ? v.slice(0, ile).map((x) => String(x).slice(0, dl)) : []);
 
+// gotowe ikony z obrazkami, darmowe dla każdego
+export async function GET() {
+  const ikony = await Promise.all(gotowe.map(async (g) => ({ nazwa: g.nazwa, obraz: await ikonaPng(g.mapa) })));
+  return Response.json(ikony, { headers: { "Cache-Control": process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=3600, s-maxage=86400" } });
+}
+
+// Ikony zapamiętane w przeglądarce przed przeniesieniem silnika na serwer (same mapy) zamieniamy na obrazki. Tylko dla kupujących.
+// shortcut: przejściowe, usuń razem z „stare” w index.html po 31 stycznia 2027, gdy wszystkie tamte kody wygasną
+export async function PUT(req: Request) {
+  const b = (await req.json().catch(() => null)) as { ikony?: { nazwa?: unknown; mapa?: unknown }[] } | null;
+  if (!Array.isArray(b?.ikony)) return blad("Złe zapytanie", 400);
+  if (!(await kupiony(req, "ikony"))) return blad("Wpisz kod dostępu", 401);
+  const ikony = b.ikony.slice(0, 16).flatMap((x) => {
+    const mapa = PixelStyl.sprawdz(lista(x?.mapa, 16, 16)).mapa;
+    return mapa ? [{ nazwa: String(x.nazwa ?? "ikona").slice(0, 40), mapa }] : [];
+  });
+  return Response.json({ ikony: await Promise.all(ikony.map(async (x) => ({ nazwa: x.nazwa, obraz: await ikonaPng(x.mapa) }))) });
+}
+
 export async function POST(req: Request) {
   let b: { opis?: unknown; model?: unknown; effort?: unknown; myslenie?: unknown; sucho?: unknown; wzor?: unknown; zmiana?: unknown; poprawka?: { mapa?: unknown; bledy?: unknown } };
   try {
@@ -110,7 +130,8 @@ export async function POST(req: Request) {
       if (rozne < MIN_ROZNIC) bledy.push("prawie identyczna jak wrzucona ikona, zmień więcej");
       else await saveSample(nazwa, wzor, s.mapa).catch((e) => console.error("ikona: zapis", e)); // zapis nie może zepsuć gotowej ikony
     }
-    return Response.json({ nazwa, mapa: s.mapa ?? mapa, bledy, ...reszta });
+    // mapa wraca tylko przy błędach, bo strona odsyła ją z poprawką; udana ikona to sam obrazek
+    return Response.json({ nazwa, bledy, ...(s.mapa && !bledy.length ? { obraz: await ikonaPng(s.mapa) } : { mapa: s.mapa ?? mapa }), ...reszta });
   };
   // tylko na localhoście: test bramki i przeróbki bez płatnego API
   if (dev && b.sucho === true) return wynik(gotowe[0]);

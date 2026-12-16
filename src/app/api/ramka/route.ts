@@ -1,13 +1,15 @@
 import Anthropic from "@anthropic-ai/sdk";
-import gotowe from "../../../../public/tools/generator-ramek/gotowe.json";
-import PixelRamka from "../../../../public/tools/generator-ramek/ramka.js";
 import { currentUser, isAdmin } from "@/lib/auth/session";
-import { claim, keyFromCookie, keyInfo, keyProblem, naLocalhoscie, refund } from "@/lib/icon-keys";
+import { gotoweRamki, isFormat, ramkaPng, skroty, zapiszRamke } from "@/lib/frames";
+import { claim, keyFromCookie, keyInfo, keyProblem, kupiony, naLocalhoscie, refund } from "@/lib/icon-keys";
+import PixelRamka from "@/lib/pixel/ramka.js";
+import gotowe from "@/lib/pixel/ramki.json";
 import wzorce from "./wzorce.json";
 
 /*
  * Pixel ramki: Claude wymyśla tylko projekt ramki (materiały, listwa, narożniki, ozdoby, własne małe rysunki).
- * Rysuje ją zawsze ten sam silnik (public/tools/generator-ramek/ramka.js), więc światło, obrys i odcienie są spójne.
+ * Rysuje ją zawsze ten sam silnik (src/lib/pixel/ramka.js), więc światło, obrys i odcienie są spójne.
+ * Silnik i projekty ramek nie wychodzą z serwera: strona dostaje id, nazwę, kolory i gotowy PNG.
  * Generowanie jest płatne: wymaga kodu dostępu na ramki (src/lib/icon-keys.ts) albo zalogowanego admina.
  */
 
@@ -67,13 +69,40 @@ const punktWyjscia = () => `ramka jako ${los(UJECIA)}, narożniki ${los(["okucie
 
 const blad = (tekst: string, status: number) => Response.json({ blad: tekst }, { status });
 
+// bez parametrów lista gotowych ramek; ?r=id&f=format&k=kolory (hex bez #, po przecinku) to obrazek ramki w prawdziwym rozmiarze
+export async function GET(req: Request) {
+  const q = new URL(req.url).searchParams, r = q.get("r"), f = q.get("f"), k = q.get("k");
+  if (!r) return Response.json(gotoweRamki());
+  if (r.length > 36 || !isFormat(f) || (k && !/^[0-9a-f]{6}(,[0-9a-f]{6}){0,5}$/.test(k))) return blad("Złe zapytanie", 400);
+  const obraz = await ramkaPng(r, f, k ? k.split(",").map((h) => `#${h}`) : []);
+  if (!obraz) return blad("Nie ma takiej ramki", 404);
+  return new Response(new Uint8Array(obraz), {
+    headers: {
+      "Content-Type": "image/png",
+      "Cache-Control": process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=86400, s-maxage=86400",
+      "Cross-Origin-Resource-Policy": "same-origin", // obca strona nie wstawi sobie naszego silnika jako obrazka
+    },
+  });
+}
+
+// Ramki zapamiętane w przeglądarce przed przeniesieniem silnika na serwer (całe projekty) zamieniamy na id. Tylko dla kupujących.
+// shortcut: przejściowe, usuń razem z „stare” w index.html po 31 stycznia 2027, gdy wszystkie tamte kody wygasną
+export async function PUT(req: Request) {
+  const b = (await req.json().catch(() => null)) as { ramki?: unknown } | null;
+  if (!Array.isArray(b?.ramki)) return blad("Złe zapytanie", 400);
+  if (!(await kupiony(req, "ramki"))) return blad("Wpisz kod dostępu", 401);
+  const ramki = [];
+  for (const r of b.ramki.slice(0, 12).reverse()) ramki.unshift(await zapiszRamke(PixelRamka.popraw(r)));
+  return Response.json({ ramki });
+}
+
 export async function POST(req: Request) {
   const dev = process.env.NODE_ENV === "development";
   const b = (await req.json().catch(() => null)) as { opis?: unknown; byly?: unknown; sucho?: unknown } | null;
   const opis = typeof b?.opis === "string" ? b.opis.trim().slice(0, 160) : "";
   if (opis.length < 2) return blad("Opisz ramkę, np. „piracki statek, niebieski i złoty”", 400);
   // ostatnie ramki tej osoby: dzięki nim ten sam opis daje za każdym razem inny układ
-  const byly = (Array.isArray(b?.byly) ? b.byly.slice(0, 3) : []).map((x) => String(x).replace(/[^a-z ]/g, "").slice(0, 200)).filter(Boolean);
+  const bylyId = (Array.isArray(b?.byly) ? b.byly.slice(0, 3) : []).map((x) => String(x).slice(0, 36));
 
   // płatny dostęp: kod na ramki z ciasteczka (limit ramek, dni, przerwa) albo admin bez limitu
   const u = await currentUser();
@@ -94,9 +123,10 @@ export async function POST(req: Request) {
     return blad(tekst, status);
   };
 
-  if (dev && b?.sucho === true) return Response.json({ ramka: PixelRamka.popraw({ ...gotowe[Math.floor(Math.random() * gotowe.length)], nazwa: opis }) }); // tylko na localhoście: test bez płatnego API
+  if (dev && b?.sucho === true) return Response.json({ ramka: await zapiszRamke(PixelRamka.popraw({ ...gotowe[Math.floor(Math.random() * gotowe.length)], nazwa: opis })) }); // tylko na localhoście: test bez płatnego API
 
   try {
+    const byly = await skroty(bylyId);
     const odp = await new Anthropic().beta.messages.create({
       model: "claude-opus-5-5",
       max_tokens: 16000,
@@ -116,7 +146,7 @@ export async function POST(req: Request) {
     const tekst = odp.content.find((c) => c.type === "text");
     if (odp.stop_reason !== "end_turn" || !tekst || tekst.type !== "text") return await oddaj("AI nie skończyło ramki, spróbuj jeszcze raz", 502);
     if (dev) console.log(tekst.text); // zapłacona odpowiedź zostaje w logu, nawet gdy nie da się jej odczytać
-    return Response.json({ ramka: PixelRamka.zTekstu(tekst.text) });
+    return Response.json({ ramka: await zapiszRamke(PixelRamka.zTekstu(tekst.text)) });
   } catch (e) {
     if (e instanceof Anthropic.CredentialsError || e instanceof Anthropic.AuthenticationError) return await oddaj("Brak klucza API na serwerze (ANTHROPIC_API_KEY)", 503);
     if (e instanceof SyntaxError) return await oddaj("AI pomyliło się w zapisie ramki, spróbuj jeszcze raz", 502);

@@ -1,23 +1,16 @@
 "use client";
 
 import { useTransition } from "react";
-import PixelStyl from "../../../public/tools/generator-ikon/styl.js";
 import { markSample, removeSample } from "@/app/panel/admin/ikony/actions";
 import { Badge, Btn, Card, CardHead, ConfirmBtn, Empty, ICONS } from "./kit";
 
-type Sample = { id: string; nazwa: string; wzor: string[]; mapa: string[]; wzorOn: boolean; mapaOn: boolean; wzorOk: boolean; at: number };
+type Sample = { id: string; nazwa: string; wzor: string; mapa: string; wzorOn: boolean; mapaOn: boolean; wzorOk: boolean; at: number };
 
 /* Wrzucone ikony i ich przeróbki. Zaznaczone jako wzorzec AI dostaje przy każdej następnej ikonie. */
 
-function Ikona({ mapa, label }: { mapa: string[]; label: string }) {
-  return (
-    <span
-      role="img"
-      aria-label={label}
-      className="block size-16 rounded-xl border border-line-2 bg-white/[0.03] p-2 [&_canvas]:size-full [&_canvas]:[image-rendering:pixelated]"
-      ref={(el) => el?.replaceChildren(PixelStyl.rysuj(mapa, 1))}
-    />
-  );
+function Ikona({ src, label }: { src: string; label: string }) {
+  // eslint-disable-next-line @next/next/no-img-element -- obrazek 16×16 wpisany w adres, nie ma czego optymalizować
+  return <img src={src} alt={label} className="block size-16 rounded-xl border border-line-2 bg-white/[0.03] p-2 [image-rendering:pixelated]" />;
 }
 
 export default function IconSamples({ samples }: { samples: Sample[] }) {
@@ -40,7 +33,7 @@ export default function IconSamples({ samples }: { samples: Sample[] }) {
                 const label = side === "wzor" ? "Wrzucona" : "Przeróbka";
                 return (
                   <div key={side} className="flex items-center gap-3">
-                    <Ikona mapa={s[side]} label={`${label}: ${s.nazwa}`} />
+                    <Ikona src={s[side]} label={`${label}: ${s.nazwa}`} />
                     <div className="space-y-1.5">
                       <p className="text-[13px] text-muted">{label}</p>
                       {side === "wzor" && !s.wzorOk ? (

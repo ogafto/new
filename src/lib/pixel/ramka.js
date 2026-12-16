@@ -1,3 +1,4 @@
+// Tylko na serwerze: przeglądarka dostaje gotowy obrazek, żeby nikt nie skopiował silnika ze strony.
 // Silnik pixel ramek: projekt ramki (JSON od AI albo od człowieka) → ramka pixel art z przezroczystym środkiem.
 // Projekt mówi tylko, z czego ramka jest złożona. Światło, odcienie i obrys liczy zawsze ten sam kod.
 // Każdy bok rysujemy tak samo, jakby był górą: x wzdłuż od narożnika, y w głąb od zewnętrznego brzegu listwy (minus = na zewnątrz).
@@ -593,11 +594,6 @@ const PixelRamka = (() => {
     px.forEach((p, i) => { if (!p) return; const k = K[p[0]][p[1]] || '#ffffff'; out[i * 4] = parseInt(k.slice(1, 3), 16); out[i * 4 + 1] = parseInt(k.slice(3, 5), 16); out[i * 4 + 2] = parseInt(k.slice(5, 7), 16); out[i * 4 + 3] = 255; });
     return { W, H, dane: out };
   }
-  function rysuj(spec, format = 'embed', skala = 1) {
-    const { W, H, dane } = piksel(spec, format), c = document.createElement('canvas'); c.width = W; c.height = H; c.getContext('2d').putImageData(new ImageData(dane, W, H), 0, 0);
-    if (skala === 1) return c;
-    const d = document.createElement('canvas'); d.width = W * skala; d.height = H * skala; const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, d.width, d.height); return d;
-  }
-  return { FORMATY, RODZAJE, WZORY, RELIEFY, PODKLADY, PROGI, KORONY, OPASKI, NAROZNIKI, SZLIFY, OPRAWY, SRODKI, OZDOBY, BOKI, rampa, popraw, zTekstu, piksel, rysuj };
+  return { FORMATY, RODZAJE, WZORY, RELIEFY, PODKLADY, PROGI, KORONY, OPASKI, NAROZNIKI, SZLIFY, OPRAWY, SRODKI, OZDOBY, BOKI, rampa, popraw, zTekstu, piksel };
 })();
-if (typeof module !== 'undefined') module.exports = PixelRamka;
+module.exports = PixelRamka;

@@ -1,8 +1,8 @@
 // Wrzucona ikona (piksele RGBA) → mapa materiałów 16×16, taka sama, jaką rysuje AI.
 // Wynik to wskazówka dla AI, nie wierna kopia: kolory trafiają do najbliższego materiału, obrys i poświata odpadają.
 const PixelWczytaj = (() => {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports -- tylko w Node (scripts/sprawdz-ikony.mjs)
-  const Styl = typeof PixelStyl !== 'undefined' ? PixelStyl : require('./styl.js');
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- ten sam zapis co w styl.js, żeby działał też skrypt sprawdzający
+  const Styl = require('./styl.js');
   const N = 16, POLE = 14; // 1 px z każdej strony zostaje na obrys
   const OTWOR = [0, 0, 0]; // piksel w środku ikony w kolorze obrysu: oko, dziura, szpara
   const BOKI = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -38,7 +38,8 @@ const PixelWczytaj = (() => {
 
   // piksele bez skali: [r, g, b] albo null, gdy tło
   function piksele(obraz) {
-    const k = krata(obraz), w = obraz.width / k, h = obraz.height / k, s = k >> 1;
+    // zdjęcie bez kratki ma miliony pikseli: bierzemy co któryś, najwyżej 256 w dłuższym boku
+    const k = Math.max(krata(obraz), Math.ceil(Math.max(obraz.width, obraz.height) / 256)), w = Math.max(1, Math.floor(obraz.width / k)), h = Math.max(1, Math.floor(obraz.height / k)), s = Math.min(k, obraz.width, obraz.height) >> 1;
     const p = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => {
       const i = ((y * k + s) * obraz.width + x * k + s) * 4, d = obraz.data;
       return d[i + 3] >= 200 ? [d[i], d[i + 1], d[i + 2]] : null; // poświata jest półprzezroczysta, więc odpada
@@ -120,4 +121,4 @@ const PixelWczytaj = (() => {
     }).join(''));
   };
 })();
-if (typeof module !== 'undefined') module.exports = PixelWczytaj;
+module.exports = PixelWczytaj;

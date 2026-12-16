@@ -1,3 +1,4 @@
+// Tylko na serwerze: przeglądarka dostaje gotowy obrazek, żeby nikt nie skopiował silnika ze strony.
 // Silnik stylu ikon: mapa materiałów 16×16 → ikona pixel art.
 // AI (albo człowiek) rysuje tylko kształt i materiały; obrys, światło i cienie nakłada zawsze ten sam kod.
 const PixelStyl = (() => {
@@ -126,20 +127,18 @@ const PixelStyl = (() => {
     return s.obrys && odSwiatla(x, y) && pusty(w, x, y - 1) && pusty(w, x - 1, y) ? mieszaj(r[6], r[5], 0.75) : r[6];
   }
 
-  // mapa (po sprawdz) → płótno 16×skala; ta sama mapa zawsze daje ten sam obraz
-  function rysuj(m, skala = 2, nr = styl(m)) {
-    const c = document.createElement('canvas'); c.width = c.height = N * skala;
-    const x = c.getContext('2d'), w = bezDetali(m), s = STYLE[nr], o = odcienie(w, s);
+  // mapa (po sprawdz) → piksele RGBA 16×16; ta sama mapa zawsze daje ten sam obraz
+  function rysuj(m, nr = styl(m)) {
+    const data = new Uint8ClampedArray(N * N * 4), w = bezDetali(m), s = STYLE[nr], o = odcienie(w, s);
     for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) {
       const ch = m[py][px];
       const kolor = ch === '.' ? obrys(w, px, py, s)
         : ch === '#' ? (MATERIALY[w[py][px]] || MATERIALY.d)[7] : PLASKIE[ch] || ton(MATERIALY[ch], o[py][px]);
-      if (!kolor) continue;
-      x.fillStyle = kolor; x.fillRect(px * skala, py * skala, skala, skala);
+      if (kolor) data.set([...[1, 3, 5].map(i => parseInt(kolor.slice(i, i + 2), 16)), 255], (py * N + px) * 4);
     }
-    return c;
+    return { data, width: N, height: N };
   }
 
   return { MATERIALY, PLASKIE, STYLE, styl, sprawdz, rysuj };
 })();
-if (typeof module !== 'undefined') module.exports = PixelStyl;
+module.exports = PixelStyl;

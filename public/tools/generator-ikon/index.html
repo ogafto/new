@@ -19,11 +19,11 @@ body{overflow:hidden}
 [hidden]{display:none!important}
 .siatka{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .siatka .chip{display:grid;place-items:center}
-.chip canvas,#duzy{image-rendering:pixelated;image-rendering:crisp-edges}
-.siatka .chip canvas{width:64px;height:64px}
+.chip img,.wrzut img,#duzy{image-rendering:pixelated;image-rendering:crisp-edges}
+.siatka .chip img{width:64px;height:64px}
 /* wrzucona ikona: oryginał, odczyt w naszym stylu, usuń */
 .wrzut{display:grid;grid-template-columns:56px 14px 56px 1fr;align-items:center;gap:10px}
-.wrzut canvas{width:56px;height:56px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);image-rendering:pixelated;object-fit:contain}
+.wrzut canvas,.wrzut img{width:56px;height:56px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);image-rendering:pixelated;object-fit:contain}
 .wrzut span{color:var(--dim)}
 .wrzut .btn{justify-self:end;height:40px;padding:0 16px;font-size:14px}
 /* podgląd i pobieranie po prawej */
@@ -72,7 +72,7 @@ body{overflow:hidden}
         <button type="button" class="btn" id="wrzuc">Wrzuć ikonę do przerobienia</button>
         <input type="file" id="plik" accept="image/png,image/webp,image/gif,image/jpeg" hidden>
         <div class="karta-wz" id="wz" hidden>
-          <div class="wrzut"><canvas id="wz-org" aria-label="Wrzucona ikona"></canvas><span aria-hidden="true">→</span><canvas id="wz-nasz" width="16" height="16" aria-label="Odczytana ikona"></canvas><button type="button" class="btn" id="wz-usun">Usuń</button></div>
+          <div class="wrzut"><canvas id="wz-org" aria-label="Wrzucona ikona"></canvas><span aria-hidden="true">→</span><img id="wz-nasz" alt="Odczytana ikona"><button type="button" class="btn" id="wz-usun">Usuń</button></div>
           <div class="seg" data-k="zmiana" role="group" aria-label="Jak mocno zmienić"><button type="button" data-v="lekko">Lekko</button><button type="button" data-v="srednio">Średnio</button><button type="button" data-v="mocno">Mocno</button></div>
           <p class="pod">Zapisujemy kształt ikony (bez pliku), żeby ulepszać generator. Wrzucaj tylko ikony, które możesz przerabiać.</p>
         </div>
@@ -98,26 +98,27 @@ body{overflow:hidden}
     </section>
   </main>
 </div>
-<script src="styl.js"></script>
-<script src="wczytaj.js"></script>
 <script>
 const $ = s => document.querySelector(s);
-const KLUCZ = 'afto-pixel-icon';
+const KLUCZ = 'afto-pixel-icon-2', STARY = 'afto-pixel-icon';
+const odczyt = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
 let GOTOWE = [];
 let wzor = null; // mapa wrzuconej ikony
-const S = Object.assign({ skala: '8', zmiana: 'srednio', ikona: null, moje: [] }, (() => { try { return JSON.parse(localStorage.getItem(KLUCZ)) || {}; } catch (e) { return {}; } })());
+// ikona to { nazwa, obraz }: gotowy obrazek 16×16 narysowany na serwerze
+const S = Object.assign({ skala: '8', zmiana: 'srednio', ikona: null, moje: [] }, odczyt(KLUCZ));
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
 
 const upscale = (src, k) => { const c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; };
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
 const nazwaPliku = () => ((S.ikona?.nazwa || 'ikona').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ikona') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
-const obraz = () => PixelStyl.rysuj(S.ikona.mapa, 1); // 16×16, prawdziwy rozmiar ikony
+const obraz = async () => { const o = new Image(); o.src = S.ikona.obraz; await o.decode(); return o; }; // 16×16, prawdziwy rozmiar ikony
 
-function rysuj() {
-  const d = $('#duzy'), sz = $('.szach');
-  if (!S.ikona) return;
-  const o = obraz(), k = Math.max(1, Math.floor(Math.min(sz.clientWidth - 56, sz.clientHeight - 90) / 16));
+async function rysuj() {
+  const d = $('#duzy'), sz = $('.szach'), ik = S.ikona;
+  if (!ik) return;
+  const o = await obraz(); if (ik !== S.ikona) return; // w międzyczasie wybrano inną
+  const k = Math.max(1, Math.floor(Math.min(sz.clientWidth - 56, sz.clientHeight - 90) / 16));
   d.width = d.height = 16 * k; const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, d.width, d.height);
   $('#nazwa').textContent = S.ikona.nazwa;
   $('#wym').textContent = `${16 * S.skala} × ${16 * S.skala} px`;
@@ -125,20 +126,20 @@ function rysuj() {
 function kafle(el, lista, zrodlo) {
   el.replaceChildren(...lista.map((ik, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = zrodlo; b.dataset.i = i;
-    b.setAttribute('aria-label', ik.nazwa); b.title = ik.nazwa; b.append(PixelStyl.rysuj(ik.mapa, 1)); return b;
+    b.setAttribute('aria-label', ik.nazwa); b.title = ik.nazwa; b.append(Object.assign(new Image(), { src: ik.obraz, alt: '', draggable: false })); return b;
   }));
 }
 function ui() {
   kafle($('#moje'), S.moje, 'moje'); kafle($('#gotowe'), GOTOWE, 'gotowe');
   $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
-  const wyb = S.ikona && JSON.stringify(S.ikona.mapa);
-  document.querySelectorAll('.siatka .chip').forEach(b => { const ik = (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i]; b.classList.toggle('on', JSON.stringify(ik.mapa) === wyb); });
+  const wyb = S.ikona?.obraz;
+  document.querySelectorAll('.siatka .chip').forEach(b => { const ik = (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i]; b.classList.toggle('on', ik.obraz === wyb); });
   document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function zmien(p) { Object.assign(S, p); zapisz(); rysuj(); ui(); }
 const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
 
-// AI zwraca tylko mapę materiałów, serwer ją sprawdza; nieudaną odsyłamy z listą błędów, najwyżej 3 próby
+// serwer sprawdza i rysuje to, co wymyśli AI; nieudaną mapę odsyłamy z listą błędów, najwyżej 3 próby
 async function generuj(opis) {
   let poprawka = null; const przerob = wzor && { wzor, zmiana: S.zmiana };
   for (let proba = 1; proba <= 3; proba++) {
@@ -146,7 +147,7 @@ async function generuj(opis) {
     const r = await fetch('/api/ikona', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, poprawka, ...przerob }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
-    if (!j.bledy.length) return { nazwa: j.nazwa || opis || 'ikona', mapa: j.mapa };
+    if (!j.bledy.length) return { nazwa: j.nazwa || opis || 'ikona', obraz: j.obraz };
     poprawka = { mapa: j.mapa, bledy: j.bledy };
   }
   throw new Error('AI nie trafiło w zasady stylu, zmień trochę opis');
@@ -167,24 +168,25 @@ $('#gen').addEventListener('submit', async e => {
   }
 });
 
-// wrzucona ikona: odczyt dzieje się tutaj, plik nie wychodzi z przeglądarki
+// wrzucona ikona: serwer odczytuje z niej kształt i materiały, samego pliku nie zapisuje
 const OPIS = $('#opis').placeholder;
-function ustawWzor(m) {
+function ustawWzor(m, obrazek) {
   wzor = m; $('#wz').hidden = !m; $('#wrzuc').hidden = !!m; $('#plik').value = '';
   $('#opis').placeholder = m ? 'Co zmienić? np. na niebiesko' : OPIS;
-  if (m) $('#wz-nasz').getContext('2d').drawImage(PixelStyl.rysuj(m, 1), 0, 0);
+  if (m) $('#wz-nasz').src = obrazek;
 }
 async function wrzuc(plik) {
   try {
     const o = await createImageBitmap(plik), org = $('#wz-org');
     if (Math.max(o.width, o.height) > 2048) return stan('Za duży obrazek, najwyżej 2048 × 2048 px.', true);
-    org.width = o.width; org.height = o.height;
-    const x = org.getContext('2d', { willReadFrequently: true }); x.drawImage(o, 0, 0);
-    const m = PixelWczytaj(x.getImageData(0, 0, o.width, o.height));
-    if (!m) return stan('Ten obrazek jest pusty, wrzuć inny.', true);
-    $('#wz-nasz').getContext('2d').clearRect(0, 0, 16, 16); ustawWzor(m);
+    if (plik.size > 4e6) return stan('Za duży plik, najwyżej 4 MB.', true);
+    stan('Odczytuję ikonę…');
+    const r = await fetch('/api/ikona/wczytaj', { method: 'POST', body: plik }), j = await r.json().catch(() => ({}));
+    if (!r.ok) return stan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
+    org.width = o.width; org.height = o.height; org.getContext('2d').drawImage(o, 0, 0);
+    ustawWzor(j.mapa, j.obraz);
     stan('Wybierz, jak mocno zmienić ikonę, i kliknij Generuj.');
-  } catch (er) { stan('Nie udało się otworzyć tego pliku. Wrzuć PNG, WebP, GIF albo JPG.', true); }
+  } catch (er) { stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : 'Nie udało się otworzyć tego pliku. Wrzuć PNG, WebP, GIF albo JPG.', true); }
 }
 $('#plik').addEventListener('change', e => { if (e.target.files[0]) wrzuc(e.target.files[0]); });
 
@@ -198,11 +200,22 @@ function odliczaj(ms) {
 const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
 async function dostep(d, przed = '', blad = '') {
   d = d || await fetch('/api/ikona/kod').then(r => r.json()).catch(() => ({ dostep: false }));
-  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep;
+  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep; stare();
   if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
   if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
   stan(`${przed}Zostało ${d.left} ikon, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
   if (d.wait) odliczaj(d.wait);
+}
+// ikony wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane mapy na obrazki (do usunięcia po 31 stycznia 2027)
+let wymiana = false;
+async function stare() {
+  const moje = odczyt(STARY).moje; if (wymiana || !moje?.length) return;
+  wymiana = true;
+  try {
+    const r = await fetch('/api/ikona', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ikony: moje }) });
+    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ikony].slice(0, 16); zapisz(); localStorage.removeItem(STARY); ui(); }
+  } catch (er) {}
+  wymiana = false;
 }
 $('#kod').addEventListener('submit', async e => {
   e.preventDefault();
@@ -224,18 +237,18 @@ document.addEventListener('click', async e => {
   else if (b.id === 'wz-usun') { ustawWzor(null); dostep(); }
   else if (b.id === 'png' && S.ikona) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await doBloba(upscale(obraz(), +S.skala))); a.download = nazwaPliku(); a.click();
+    a.href = URL.createObjectURL(await doBloba(upscale(await obraz(), +S.skala))); a.download = nazwaPliku(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
   } else if (b.id === 'kopiuj' && S.ikona) {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': doBloba(upscale(obraz(), +S.skala)) })]); mig(b, 'Skopiowano'); }
+    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': obraz().then(o => doBloba(upscale(o, +S.skala))) })]); mig(b, 'Skopiowano'); }
     catch (er) { mig(b, 'Nie udało się'); }
   }
 });
 
-fetch('gotowe.json').then(r => r.json()).then(g => {
+fetch('/api/ikona').then(r => r.json()).then(g => {
   GOTOWE = g; if (!S.ikona) S.ikona = GOTOWE[0];
   rysuj(); ui();
-});
+}).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ikon, odśwież stronę'; });
 new ResizeObserver(rysuj).observe($('.szach'));
 </script>
 </body>

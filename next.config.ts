@@ -16,6 +16,10 @@ const nextConfig: NextConfig = {
     // panel: powrót na odwiedzoną podstronę bez czekania na serwer (akcje i tak odświeżają dane)
     staleTimes: { dynamic: 30, static: 300 },
   },
+  // generatorów nie da się wstawić w ramce na cudzej stronie
+  async headers() {
+    return [{ source: "/tools/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-ancestors 'self'" }] }];
+  },
   // stare adresy (usługi, regulamin, panel klienta, „Realizacje”) → portfolio; zachowuje pozycje w Google
   async redirects() {
     return [

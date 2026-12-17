@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth/session";
 import { createKey, isKind, setKeyDisabled, showCode } from "@/lib/icon-keys";
 import { deleteSample, setSample, type SampleSide } from "@/lib/icon-samples";
 
-/* Pixel icon i Pixel ramki w panelu: tworzenie i wyłączanie kodów dostępu do generowania z AI, wybór wzorców dla AI. */
+/* Pixel icon, Pixel ramki i Modele 3D w panelu: tworzenie i wyłączanie kodów dostępu do generowania z AI, wybór wzorców dla AI. */
 
 export type KeyState = { error?: string; code?: string } | undefined;
 

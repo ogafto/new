@@ -4,16 +4,18 @@ import { id, inviteCode, normalizeCode } from "./auth/crypto";
 import { currentUser, isAdmin } from "./auth/session";
 
 /*
- * Płatny dostęp do Pixel icon i Pixel ramek (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
- * Kod jest do jednego generatora (`kind`) i działa przez `days` dni od wpisania na stronie, na najwyżej `max_icons` ikon
- * albo ramek, z przerwą COOLDOWN między nimi. Gotowe ikony i ramki zostają darmowe, płatne jest tylko zapytanie do AI.
+ * Płatny dostęp do Pixel icon, Pixel ramek i Modeli 3D (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
+ * Kod jest do jednego generatora (`kind`) i działa przez `days` dni od wpisania na stronie, na najwyżej `max_icons` ikon,
+ * ramek albo modeli, z przerwą COOLDOWN między nimi. Gotowe ikony są darmowe, gotowe ramki i modele tylko na pokaz,
+ * płatne jest zapytanie do AI.
  */
 
-export type Kind = "ikony" | "ramki";
-export const isKind = (v: unknown): v is Kind => v === "ikony" || v === "ramki";
-// osobne ciasteczka, żeby jedna osoba mogła mieć naraz kod na ikony i kod na ramki
-export const KEY_COOKIE: Record<Kind, string> = { ikony: "afto_ikona", ramki: "afto_ramka" };
-const CZEGO: Record<Kind, string> = { ikony: "ikon", ramki: "ramek" };
+export type Kind = "ikony" | "ramki" | "modele";
+export const isKind = (v: unknown): v is Kind => v === "ikony" || v === "ramki" || v === "modele";
+// osobne ciasteczka, żeby jedna osoba mogła mieć naraz kody do różnych generatorów
+export const KEY_COOKIE: Record<Kind, string> = { ikony: "afto_ikona", ramki: "afto_ramka", modele: "afto_model" };
+const CZEGO: Record<Kind, string> = { ikony: "ikon", ramki: "ramek", modele: "modeli" };
+const DO_CZEGO: Record<Kind, string> = { ikony: "Pixel icon", ramki: "Pixel ramek", modele: "Modeli 3D" };
 export const COOLDOWN = 15_000;
 const DAY = 86_400_000;
 // poprawki (2. i 3. próba tej samej ikony po nieudanej kontroli stylu) nie liczą się do limitu, ale tylko zaraz po generowaniu
@@ -41,7 +43,7 @@ export const expiresAt = (k: IconKey) => (k.activated_at ? Number(k.activated_at
 // dlaczego kod nie działa (null, gdy działa)
 export function keyProblem(k: IconKey | null, kind: Kind, now = Date.now()) {
   if (!k) return "Nie ma takiego kodu";
-  if (k.kind !== kind) return `To kod do ${k.kind === "ramki" ? "Pixel ramek" : "Pixel icon"}, wpisz go w tamtej zakładce`;
+  if (k.kind !== kind) return `To kod do ${DO_CZEGO[k.kind]}, wpisz go w tamtej zakładce`;
   if (k.disabled) return "Ten kod jest wyłączony";
   const exp = expiresAt(k);
   if (exp && exp <= now) return "Ten kod wygasł";
@@ -71,7 +73,7 @@ export async function activate(k: IconKey, now = Date.now()) {
   return { ...k, activated_at: now };
 }
 
-// Zajmuje jedną ikonę lub ramkę (albo poprawkę ostatniej ikony). Jedno UPDATE z warunkami, więc równoległe zapytania nie ominą limitu ani przerwy.
+// Zajmuje jedną ikonę, ramkę lub model (albo poprawkę ostatniej ikony). Jedno UPDATE z warunkami, więc równoległe zapytania nie ominą limitu ani przerwy.
 export async function claim(k: IconKey, fix: boolean, now = Date.now()) {
   const r = fix
     ? await run("UPDATE icon_keys SET fixes = fixes + 1 WHERE id = ? AND disabled = 0 AND fixes < ? AND last_at > ?", [k.id, MAX_FIXES, now - FIX_WINDOW])
@@ -84,7 +86,7 @@ export async function claim(k: IconKey, fix: boolean, now = Date.now()) {
   return r.rowsAffected === 1;
 }
 
-// AI nie narysowało ikony albo ramki: nie liczymy jej do limitu (przerwa zostaje)
+// AI nie zrobiło ikony, ramki albo modelu: nie liczymy go do limitu (przerwa zostaje)
 export const refund = (k: IconKey) => run("UPDATE icon_keys SET used = used - 1 WHERE id = ? AND used > 0", [k.id]);
 
 // panel: zwykłe obiekty dla komponentu klienta + chwila odczytu (do statusu „aktywny / wygasł”)
@@ -120,7 +122,7 @@ export const naLocalhoscie = (req: Request) =>
 // Czy ta osoba ma kupiony kod (także już wykorzystany) albo jest adminem. Nie sprawdza limitu: to do generowania służy keyProblem i claim.
 export async function kupiony(req: Request, kind: Kind) {
   const u = await currentUser();
-  if ((u && isAdmin(u)) || (kind === "ramki" && naLocalhoscie(req))) return true;
+  if ((u && isAdmin(u)) || (kind !== "ikony" && naLocalhoscie(req))) return true;
   const k = await keyFromCookie(kind);
   return !!k && k.kind === kind && !k.disabled;
 }

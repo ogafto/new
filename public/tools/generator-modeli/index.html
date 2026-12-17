@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Modele 3D</title>
+<link rel="stylesheet" href="../afto.css">
+<style>
+/* układ ten sam co w generatorze ramek i ikon; wspólne elementy (kolory, kapsuły, kafelki) są w ../afto.css */
+body{overflow:hidden}
+.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
+.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
+.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 4px;display:grid;align-content:start;gap:12px}
+.karta{padding:14px;display:grid;gap:12px}
+.pod{color:var(--muted);font-size:13px;margin:0 4px}
+.pod.zle{color:#ff8f80}
+.pod a{color:#a996ff}
+[hidden]{display:none!important}
+.siatka{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.siatka .chip{display:grid;place-items:center;padding:8px}
+.siatka .chip img{width:100%;height:100%;object-fit:contain}
+/* podgląd i pobieranie po prawej */
+.scena{display:flex;flex-direction:column;gap:16px;min-height:0;padding:14px 14px 14px 0}
+.szach{position:relative;flex:1;min-height:240px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
+.szach canvas,.szach>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+.szach canvas{cursor:grab;touch-action:pan-y}
+.szach canvas:active{cursor:grabbing}
+.nazwa{position:absolute;left:0;right:0;bottom:18px;text-align:center;color:var(--muted);font-size:14px;pointer-events:none}
+.wynik{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border-radius:28px}
+.wynik .btn{height:46px}
+.wybor{display:flex;align-items:center;gap:8px;height:46px;margin-right:auto;padding:0 18px 0 20px;border-radius:999px;border:1px solid var(--line-2);color:var(--muted);font-size:14px}
+.wybor:focus-within{border-color:var(--accent-2)}
+.wybor select{height:100%;border:0;background:none;color:var(--ink);font-weight:500;outline:none;cursor:pointer}
+.wybor option{background:var(--surface-2)}
+/* telefon: podgląd przyklejony u góry, pod nim ustawienia, na końcu pobieranie */
+@media (max-width:820px){
+  body{overflow:auto}
+  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
+  .scena{display:contents}
+  .szach{order:-1;position:sticky;top:0;z-index:2;flex:none;height:42vh;min-height:260px;border-width:0 0 1px;border-radius:0}
+  .szach{background-color:var(--bg)}
+  .nazwa{bottom:10px}
+  .panel{order:1;margin:12px 10px;padding:12px;border-radius:24px}
+  .tresc{overflow:visible}
+  .wynik{order:2;margin:0 10px 16px;border-radius:24px}
+  .wybor{flex:1 1 100%;margin:0}
+  .wybor select{flex:1}
+  .wynik .btn{flex:1 1 100%}
+}
+/* na afto.works/narzedzia: bez tła ramki, panel, podgląd i pobieranie to osobne kafelki */
+.w-ramce body{background:none}
+.w-ramce .app{gap:16px}
+.w-ramce .panel{margin:0}
+.w-ramce .scena{padding:0}
+@media (max-width:820px){.w-ramce .szach{border-width:1px;border-radius:24px}.w-ramce .panel{margin:12px 0}.w-ramce .wynik{margin:0 0 16px}}
+</style>
+<script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
+</head>
+<body>
+<div class="app">
+  <aside class="panel">
+    <div class="tresc">
+      <div class="tyt">Generuj z AI</div>
+      <form class="karta" id="kod" hidden>
+        <p class="pod">Generowanie z AI jest płatne. Kod dostępu kupisz na <a href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Discordzie</a>.</p>
+        <div class="pole"><input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu"></div>
+        <button class="btn glowny" id="aktywuj">Aktywuj kod</button>
+        <p class="pod" id="kod-stan" aria-live="polite"></p>
+      </form>
+      <form class="karta" id="gen" hidden>
+        <div class="pole"><input type="text" id="opis" maxlength="200" placeholder="np. kilof z lawy i obsydianu" autocomplete="off" aria-label="Opis modelu"></div>
+        <button class="btn glowny" id="generuj">Generuj</button>
+        <p class="pod" id="stan" aria-live="polite"></p>
+        <p class="pod">Miecz, kilof, siekiera, łopata, motyka, młot, łuk albo kostur. Opisz klimat i kolory.</p>
+      </form>
+      <div class="tyt" id="t-moje" hidden>Wygenerowane</div>
+      <div class="siatka" id="moje" hidden></div>
+      <div class="tyt">Przykłady</div>
+      <div class="siatka" id="gotowe"></div>
+    </div>
+  </aside>
+  <main class="scena">
+    <div class="szach tlo-sceny" id="szach">
+      <canvas id="duzy" aria-label="Podgląd modelu 3D, przeciągnij, żeby obrócić"></canvas>
+      <span class="nazwa" id="nazwa"></span>
+    </div>
+    <section class="karta wynik" id="wynik" hidden>
+      <label class="wybor">Podmienia <select id="jako"></select></label>
+      <button class="btn" id="pluginy">ItemsAdder, Oraxen, Nexo</button>
+      <button class="btn glowny" id="pobierz">Pobierz paczkę</button>
+    </section>
+  </main>
+</div>
+<script>
+const $ = s => document.querySelector(s);
+const KLUCZ = 'afto-modele-3d';
+let L = { gotowe: [], moje: [] };
+const S = { wyb: '0', jako: {} };
+try { Object.assign(S, JSON.parse(localStorage.getItem(KLUCZ))); } catch (e) {}
+const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
+const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1800); };
+const laduje = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', on); }; // trzy kropki w przycisku, styl w ../afto.css
+
+/* ---------- podgląd 3D: bryłę i teksturę robi serwer, tu jest samo wyświetlanie ---------- */
+const plotno = $('#duzy'), gl = plotno.getContext('webgl', { antialias: true, alpha: true }), D = Math.PI / 180;
+// macierze 4×4 kolumnami, jak w WebGL
+const razy = (a, b) => Array.from({ length: 16 }, (_, i) => [0, 1, 2, 3].reduce((s, k) => s + a[k * 4 + i % 4] * b[(i >> 2) * 4 + k], 0));
+const przesun = (x, y, z) => [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, x, y, z, 1];
+const obX = a => { const c = Math.cos(a), s = Math.sin(a); return [1, 0, 0, 0, 0, c, s, 0, 0, -s, c, 0, 0, 0, 0, 1]; }, obY = a => { const c = Math.cos(a), s = Math.sin(a); return [c, 0, -s, 0, 0, 1, 0, 0, s, 0, c, 0, 0, 0, 0, 1]; };
+const ROGI = { // lewy górny, lewy dolny, prawy dolny, prawy górny róg ścianki
+  south: (a, b) => [[a[0], b[1], b[2]], [a[0], a[1], b[2]], [b[0], a[1], b[2]], [b[0], b[1], b[2]]], north: (a, b) => [[b[0], b[1], a[2]], [b[0], a[1], a[2]], [a[0], a[1], a[2]], [a[0], b[1], a[2]]],
+  east: (a, b) => [[b[0], b[1], b[2]], [b[0], a[1], b[2]], [b[0], a[1], a[2]], [b[0], b[1], a[2]]], west: (a, b) => [[a[0], b[1], a[2]], [a[0], a[1], a[2]], [a[0], a[1], b[2]], [a[0], b[1], b[2]]],
+  up: (a, b) => [[a[0], b[1], a[2]], [a[0], b[1], b[2]], [b[0], b[1], b[2]], [b[0], b[1], a[2]]], down: (a, b) => [[a[0], a[1], b[2]], [a[0], a[1], a[2]], [b[0], a[1], a[2]], [b[0], a[1], b[2]]],
+};
+let prog, bufor, U;
+function przygotuj() {
+  const sz = (typ, kod) => { const s = gl.createShader(typ); gl.shaderSource(s, kod); gl.compileShader(s); gl.attachShader(prog, s); };
+  prog = gl.createProgram(); bufor = gl.createBuffer();
+  sz(gl.VERTEX_SHADER, 'attribute vec3 p,n;attribute vec2 t;uniform mat4 P,M;varying vec2 u;varying vec3 v;void main(){u=t;v=mat3(M)*n;gl_Position=P*M*vec4(p,1.);}');
+  sz(gl.FRAGMENT_SHADER, 'precision mediump float;uniform sampler2D T;varying vec2 u;varying vec3 v;void main(){vec4 c=texture2D(T,u);if(c.a<.5)discard;gl_FragColor=vec4(c.rgb*min(1.08,.66+.46*max(0.,dot(normalize(v),vec3(-.35,.55,.76)))),1.);}');
+  gl.linkProgram(prog); gl.useProgram(prog); gl.bindBuffer(gl.ARRAY_BUFFER, bufor);
+  ['p', 'n', 't'].forEach((a, i) => { const l = gl.getAttribLocation(prog, a); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, i < 2 ? 3 : 2, gl.FLOAT, false, 32, i * 12); });
+  U = { P: gl.getUniformLocation(prog, 'P'), M: gl.getUniformLocation(prog, 'M') };
+  gl.enable(gl.DEPTH_TEST); gl.enable(gl.CULL_FACE); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+  for (const [k, w] of [[gl.TEXTURE_MIN_FILTER, gl.NEAREST], [gl.TEXTURE_MAG_FILTER, gl.NEAREST], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, w);
+}
+if (gl) { przygotuj(); plotno.addEventListener('webglcontextlost', e => e.preventDefault()); plotno.addEventListener('webglcontextrestored', () => { przygotuj(); if (model) wgraj(); }); }
+
+let model = null, bryla = null, kat = -.6, pochyl = .18, ruch = !matchMedia('(prefers-reduced-motion: reduce)').matches, chwyt = null, poprzednio = 0;
+function wgraj() { // elementy Minecrafta → trójkąty: pozycja, normalna, miejsce na teksturze
+  const w = [], mn = [99, 99, 99], mx = [-99, -99, -99];
+  for (const e of model.elements) {
+    const r = e.rotation, obr = r && (v => { const [a, b] = [[1, 2], [2, 0], [0, 1]]['xyz'.indexOf(r.axis)], c = Math.cos(r.angle * D), s = Math.sin(r.angle * D), q = v.map((x, i) => x - r.origin[i]), o = [...v]; o[a] = q[a] * c - q[b] * s + r.origin[a]; o[b] = q[a] * s + q[b] * c + r.origin[b]; return o; });
+    for (const f in e.faces) {
+      const [a, b, c, d] = ROGI[f](e.from, e.to).map(v => obr ? obr(v) : v), [u1, v1, u2, v2] = e.faces[f].uv.map(v => v / 16), x = b.map((v, i) => v - a[i]), y = c.map((v, i) => v - a[i]);
+      let n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]; const l = Math.hypot(...n) || 1; n = n.map(v => v / l);
+      const r4 = [[a, u1, v1], [b, u1, v2], [c, u2, v2], [d, u2, v1]]; for (const i of [0, 1, 2, 0, 2, 3]) w.push(...r4[i][0], ...n, r4[i][1], r4[i][2]);
+      for (const p of [a, b, c, d]) p.forEach((v, i) => { mn[i] = Math.min(mn[i], v); mx[i] = Math.max(mx[i], v); });
+    }
+  }
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(w), gl.STATIC_DRAW); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, model.obraz);
+  const wym = mx.map((v, i) => v - mn[i]); bryla = { ile: w.length / 8, sr: mx.map((v, i) => (v + mn[i]) / 2), h: wym[1] / 2, r: Math.hypot(wym[0], wym[2]) / 2 }; rysuj();
+}
+function rysuj() {
+  if (!bryla) return;
+  const gest = Math.min(2, devicePixelRatio || 1), W = Math.round(plotno.clientWidth * gest), H = Math.round(plotno.clientHeight * gest); if (!W || !H) return;
+  if (plotno.width !== W || plotno.height !== H) { plotno.width = W; plotno.height = H; }
+  gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  const tan = Math.tan(14 * D), as = W / H, blisko = 1, daleko = 900;
+  const P = [1 / (tan * as), 0, 0, 0, 0, 1 / tan, 0, 0, 0, 0, (daleko + blisko) / (blisko - daleko), -1, 0, 0, 2 * daleko * blisko / (blisko - daleko), 0];
+  const pol = Math.max(bryla.h * 1.12 + bryla.r * Math.abs(Math.sin(pochyl)), bryla.r * 1.1 / as), M = [przesun(0, 0, -pol / tan - bryla.r), obX(pochyl), obY(kat), przesun(...bryla.sr.map(v => -v))].reduce(razy);
+  gl.uniformMatrix4fv(U.P, false, P); gl.uniformMatrix4fv(U.M, false, M); gl.drawArrays(gl.TRIANGLES, 0, bryla.ile);
+}
+function petla(t) {
+  const dt = Math.min(60, t - poprzednio); poprzednio = t;
+  if (ruch && !chwyt) { kat += dt * .0006; rysuj(); }
+  requestAnimationFrame(petla);
+}
+plotno.addEventListener('pointerdown', e => { chwyt = [e.clientX, e.clientY]; plotno.setPointerCapture(e.pointerId); });
+plotno.addEventListener('pointermove', e => { if (!chwyt) return; kat += (e.clientX - chwyt[0]) * .01; pochyl = Math.max(-1.2, Math.min(1.2, pochyl + (e.clientY - chwyt[1]) * .008)); chwyt = [e.clientX, e.clientY]; rysuj(); });
+for (const z of ['pointerup', 'pointercancel']) plotno.addEventListener(z, () => { chwyt = null; });
+new ResizeObserver(rysuj).observe($('#szach'));
+
+/* ---------- wybór modelu ---------- */
+const pamiec = new Map();
+const wczytaj = id => { if (!pamiec.has(id)) { const p = fetch('/api/model?m=' + id).then(async r => { if (!r.ok) throw new Error(); const m = await r.json(); m.obraz = Object.assign(new Image(), { src: m.png }); await m.obraz.decode(); return m; }); p.catch(() => pamiec.delete(id)); pamiec.set(id, p); } return pamiec.get(id); };
+async function wybierz(id) {
+  S.wyb = id; zapisz(); ui();
+  try {
+    const m = await wczytaj(id); if (S.wyb !== id) return;
+    model = m; $('#nazwa').textContent = m.nazwa;
+    $('#wynik').hidden = !m.jako.length; // przykłady są tylko na pokaz, pobiera się to, co wygenerowane
+    if (m.jako.length) {
+      const typ = m.jako.map(j => j[0]).join(), jako = S.jako[typ] || (m.jako.find(j => j[0].startsWith('diamond')) || m.jako[0])[0];
+      $('#jako').replaceChildren(...m.jako.map(([v, t]) => new Option(t, v, false, v === jako))); $('#jako').dataset.typ = typ;
+    }
+    if (gl) wgraj(); else { $('#szach>img')?.remove(); $('#szach').prepend(Object.assign(new Image(), { src: '/api/model?obraz=1&m=' + id, alt: m.nazwa })); }
+  } catch (e) { if (S.wyb === id) $('#nazwa').textContent = 'Nie udało się wczytać modelu, odśwież stronę'; }
+}
+function kafle(el, lista) {
+  el.replaceChildren(...lista.map(m => {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.m = m.id; b.title = m.nazwa; b.setAttribute('aria-label', m.nazwa);
+    b.append(Object.assign(new Image(), { src: '/api/model?obraz=1&m=' + m.id, alt: '', draggable: false, loading: 'lazy' })); return b;
+  }));
+}
+function ui() {
+  $('#moje').hidden = $('#t-moje').hidden = !L.moje.length;
+  document.querySelectorAll('.chip').forEach(b => { const on = b.dataset.m === S.wyb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+}
+async function lista() {
+  const r = await fetch('/api/model'); if (!r.ok) throw new Error();
+  L = await r.json(); kafle($('#gotowe'), L.gotowe); kafle($('#moje'), L.moje);
+  if (![...L.moje, ...L.gotowe].some(m => m.id === S.wyb)) S.wyb = L.gotowe[0].id;
+  ui();
+}
+
+/* ---------- generowanie ---------- */
+const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
+let trwa = false;
+$('#gen').addEventListener('submit', async e => {
+  e.preventDefault(); if (trwa) return;
+  const opis = $('#opis').value.trim(), b = $('#generuj');
+  if (opis.length < 2) return stan('Opisz model, np. „kilof z lawy i obsydianu”.', true);
+  trwa = true; laduje(b, true); stan('AI rzeźbi model, ogląda go i poprawia. To potrwa 2 albo 3 minuty…');
+  try {
+    const r = await fetch('/api/model', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis }) });
+    const j = await r.json(); // długie generowanie: błąd może przyjść w treści, mimo statusu 200
+    if (!r.ok || j.blad) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
+    await lista(); wybierz(j.model.id); trwa = false; laduje(b, false); await dostep(null, 'Gotowe! ');
+  } catch (er) {
+    trwa = false; laduje(b, false);
+    if (er.kod) dostep(null, '', er.message);
+    else if (er instanceof TypeError || er instanceof SyntaxError) { lista().catch(() => {}); stan('Połączenie się zerwało. Model może się jeszcze pojawić w „Wygenerowane”, odśwież stronę za 3 minuty.', true); }
+    else stan(er.message, true);
+  }
+});
+
+// Płatny dostęp jak w Pixel icon: kod na modele z Discorda (serwer pamięta go w ciasteczku)
+const KOD = '/api/ikona/kod?co=modele';
+let odlicz = 0;
+function odliczaj(ms) {
+  const b = $('#generuj'), koniec = Date.now() + ms; clearInterval(odlicz);
+  const tik = () => { const s = Math.ceil((koniec - Date.now()) / 1000); b.disabled = trwa || s > 0; b.textContent = s > 0 && !trwa ? `Generuj (${s} s)` : 'Generuj'; if (s <= 0) clearInterval(odlicz); };
+  tik(); odlicz = setInterval(tik, 250);
+}
+const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
+async function dostep(d, przed = '', blad = '') {
+  d = d || await fetch(KOD).then(r => r.json()).catch(() => ({ dostep: false }));
+  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep;
+  if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
+  if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
+  stan(`${przed}Zostało modeli: ${d.left}, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
+  if (d.wait) odliczaj(d.wait);
+}
+$('#kod').addEventListener('submit', async e => {
+  e.preventDefault();
+  const b = $('#aktywuj'); laduje(b, true); kodStan('');
+  try {
+    const r = await fetch(KOD, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
+    else { dostep(j, 'Kod aktywny! '); lista().catch(() => {}); }
+  } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
+  laduje(b, false);
+});
+dostep();
+
+$('#jako').addEventListener('change', e => { S.jako[e.target.dataset.typ] = e.target.value; zapisz(); });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.m) wybierz(b.dataset.m);
+  else if ((b.id === 'pobierz' || b.id === 'pluginy') && model) {
+    laduje(b, true);
+    try {
+      const r = await fetch(`/api/model?m=${model.id}&paczka=${$('#jako').value}${b.id === 'pluginy' ? '&pluginy=1' : ''}`); if (!r.ok) throw new Error();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = /filename="(.+?)"/.exec(r.headers.get('content-disposition'))?.[1] || 'afto-model.zip'; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
+    } catch (er) { mig(b, 'Nie udało się'); }
+    laduje(b, false);
+  }
+});
+
+// ?m=id otwiera konkretny model, z tego korzysta lista w panelu
+lista().then(() => { wybierz(new URLSearchParams(location.search).get('m') || S.wyb); if (gl) requestAnimationFrame(petla); }).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać modeli, odśwież stronę'; });
+</script>
+</body>
+</html>

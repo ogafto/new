@@ -20,6 +20,7 @@ body{overflow:hidden}
 .siatka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .siatka .chip{display:grid;place-items:center;aspect-ratio:2;padding:8px}
 .siatka .chip img{width:100%;height:100%;object-fit:contain}
+#gotowe .chip{background:var(--bg)}
 #duzy{image-rendering:pixelated;image-rendering:crisp-edges}
 .barwy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:64px}
 .barwy .hexk{width:34px;height:34px}
@@ -77,7 +78,7 @@ body{overflow:hidden}
       <div class="karta barwy" id="barwy"></div>
       <div class="tyt" id="t-moje" hidden>Wygenerowane</div>
       <div class="siatka" id="moje" hidden></div>
-      <div class="tyt">Gotowe ramki</div>
+      <div class="tyt">Przykłady</div>
       <div class="siatka" id="gotowe"></div>
     </div>
   </aside>
@@ -86,7 +87,7 @@ body{overflow:hidden}
       <canvas id="duzy" aria-label="Podgląd ramki"></canvas>
       <span class="nazwa" id="nazwa"></span>
     </div>
-    <section class="karta wynik">
+    <section class="karta wynik" id="wynik" hidden>
       <div class="seg" data-k="skala" role="group" aria-label="Rozmiar pliku"><button type="button" data-v="1">×1</button><button type="button" data-v="2">×2</button><button type="button" data-v="4">×4</button><button type="button" data-v="8">×8</button></div>
       <span class="wym" id="wym"></span>
       <button class="btn glowny" id="png">Pobierz PNG</button>
@@ -106,6 +107,7 @@ const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } c
 
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
+const laduje = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', on); }; // trzy kropki w przycisku, styl w ../afto.css
 const nazwaPliku = () => 'ramka-' + (ramka().nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
 const ramka = () => [...S.moje, ...GOTOWE].find(r => r.id === S.wyb);
 
@@ -151,6 +153,7 @@ function barwy() {
   }), Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'cofnij', textContent: 'Przywróć', hidden: !inne() }));
 }
 function ui() {
+  $('#wynik').hidden = !S.moje.some(r => r.id === S.wyb); // przykłady są tylko na pokaz, pobiera się to, co wygenerowane
   $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
   document.querySelectorAll('.siatka .chip').forEach(b => { const on = b.dataset.z === S.wyb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
@@ -170,15 +173,15 @@ $('#gen').addEventListener('submit', async e => {
   e.preventDefault();
   const opis = $('#opis').value.trim(), b = $('#generuj');
   if (opis.length < 2) return stan('Opisz ramkę, np. „piracki statek, niebieski i złoty”.', true);
-  b.disabled = true; stan('AI układa ramkę, to potrwa do minuty…');
+  laduje(b, true); stan('AI układa ramkę, to potrwa do minuty…');
   try {
     const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, byly: S.moje.slice(0, 3).map(r => r.id) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
     S.moje = [j.ramka, ...S.moje].slice(0, 12); kafle($('#moje'), S.moje); wybierz(j.ramka.id);
-    b.disabled = false; await dostep(null, 'Gotowe! ');
+    laduje(b, false); await dostep(null, 'Gotowe! ');
   } catch (er) {
-    b.disabled = false;
+    laduje(b, false);
     if (er.kod) dostep(null, '', er.message);
     else stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : er.message, true);
   }
@@ -214,14 +217,14 @@ async function stare() {
 }
 $('#kod').addEventListener('submit', async e => {
   e.preventDefault();
-  const b = $('#aktywuj'); b.disabled = true; kodStan('');
+  const b = $('#aktywuj'); laduje(b, true); kodStan('');
   try {
     const r = await fetch(KOD, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
     else dostep(j, 'Kod aktywny! ');
   } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
-  b.disabled = false;
+  laduje(b, false);
 });
 dostep();
 
@@ -231,8 +234,8 @@ document.addEventListener('click', async e => {
   else if (b.id === 'cofnij') wybierz(S.wyb);
   else if (b.dataset.v) { zmien({ [b.parentNode.dataset.k]: b.dataset.v }); if (b.parentNode.dataset.k === 'format') pobierz(); }
   else if (b.id === 'png' && obraz) {
-    const a = document.createElement('a');
-    try { a.href = URL.createObjectURL(await plik()); } catch (er) { return mig(b, 'Nie udało się'); }
+    const a = document.createElement('a'); laduje(b, true);
+    try { a.href = URL.createObjectURL(await plik()); } catch (er) { return mig(b, 'Nie udało się'); } finally { laduje(b, false); }
     a.download = nazwaPliku(); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
   } else if (b.id === 'kopiuj' && obraz) {

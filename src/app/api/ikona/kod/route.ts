@@ -2,8 +2,8 @@ import { cookies } from "next/headers";
 import { currentUser, isAdmin } from "@/lib/auth/session";
 import { activate, findKey, isKind, KEY_COOKIE, keyFromCookie, keyInfo, keyProblem, naLocalhoscie } from "@/lib/icon-keys";
 
-// Dostęp do generowania w Pixel icon i Pixel ramkach (public/tools/generator-ikon, generator-ramek): GET to stan, POST wpisuje kod
-// i zapamiętuje go w ciasteczku. ?co=ramki to ramki, bez tego ikony.
+// Dostęp do generowania w Pixel icon, Pixel ramkach i Modelach 3D (public/tools/generator-…): GET to stan, POST wpisuje kod
+// i zapamiętuje go w ciasteczku. ?co=ramki to ramki, ?co=modele to modele, bez tego ikony.
 const rodzaj = (req: Request) => {
   const co = new URL(req.url).searchParams.get("co");
   return isKind(co) ? co : "ikony";
@@ -11,7 +11,7 @@ const rodzaj = (req: Request) => {
 
 export async function GET(req: Request) {
   const kind = rodzaj(req);
-  if (kind === "ramki" && naLocalhoscie(req)) return Response.json({ dostep: true, admin: true });
+  if (kind !== "ikony" && naLocalhoscie(req)) return Response.json({ dostep: true, admin: true });
   const u = await currentUser();
   if (u && isAdmin(u)) return Response.json({ dostep: true, admin: true });
   const k = await keyFromCookie(kind);

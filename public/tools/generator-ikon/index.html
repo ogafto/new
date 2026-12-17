@@ -111,6 +111,7 @@ const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } c
 const upscale = (src, k) => { const c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; };
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
+const laduje = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', on); }; // trzy kropki w przycisku, styl w ../afto.css
 const nazwaPliku = () => ((S.ikona?.nazwa || 'ikona').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ikona') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
 const obraz = async () => { const o = new Image(); o.src = S.ikona.obraz; await o.decode(); return o; }; // 16×16, prawdziwy rozmiar ikony
 
@@ -157,13 +158,13 @@ $('#gen').addEventListener('submit', async e => {
   e.preventDefault();
   const opis = $('#opis').value.trim(), b = $('#generuj');
   if (opis.length < 2 && !wzor) return stan('Opisz ikonę, np. „czaszka pirata”.', true);
-  b.disabled = true;
+  laduje(b, true);
   try {
     const ik = await generuj(opis);
     zmien({ ikona: ik, moje: [ik, ...S.moje].slice(0, 16) });
-    b.disabled = false; await dostep(null, 'Gotowe! ');
+    laduje(b, false); await dostep(null, 'Gotowe! ');
   } catch (er) {
-    b.disabled = false; stan(er.message, true);
+    laduje(b, false); stan(er.message, true);
     if (er.kod) dostep(null, '', er.message);
   }
 });
@@ -188,7 +189,7 @@ async function wrzuc(plik) {
     stan('Wybierz, jak mocno zmienić ikonę, i kliknij Generuj.');
   } catch (er) { stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : 'Nie udało się otworzyć tego pliku. Wrzuć PNG, WebP, GIF albo JPG.', true); }
 }
-$('#plik').addEventListener('change', e => { if (e.target.files[0]) wrzuc(e.target.files[0]); });
+$('#plik').addEventListener('change', e => { if (!e.target.files[0]) return; const b = $('#wrzuc'); laduje(b, true); wrzuc(e.target.files[0]).finally(() => laduje(b, false)); });
 
 // Płatny dostęp: kod z Discorda (serwer pamięta go w ciasteczku), limit ikon i 15 s przerwy między nimi
 let odlicz = 0;
@@ -219,14 +220,14 @@ async function stare() {
 }
 $('#kod').addEventListener('submit', async e => {
   e.preventDefault();
-  const b = $('#aktywuj'); b.disabled = true; kodStan('');
+  const b = $('#aktywuj'); laduje(b, true); kodStan('');
   try {
     const r = await fetch('/api/ikona/kod', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
     else dostep(j, 'Kod aktywny! ');
   } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
-  b.disabled = false;
+  laduje(b, false);
 });
 dostep();
 document.addEventListener('click', async e => {

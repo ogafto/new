@@ -48,6 +48,11 @@ button,input,select{font:inherit;color:inherit}
 .btn:disabled{opacity:.6;cursor:wait}
 .btn.glowny,.btn.gl{background:var(--ink);color:var(--bg);border-color:transparent}
 .btn.glowny:hover,.btn.gl:hover{background:#fff}
+/* ładowanie: zamiast napisu po kolei zapalają się trzy kropki (aria-busy ustawia laduje() na stronie narzędzia) */
+.btn[aria-busy=true]{--k:var(--ink);position:relative;opacity:1;color:transparent;transition:none}
+.btn.glowny[aria-busy=true]{--k:var(--bg)}
+.btn[aria-busy=true]::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:var(--k);box-shadow:-16px 0 var(--k),16px 0 var(--k);animation:kropki 1.4s ease-in-out infinite}
+@keyframes kropki{0%,100%{background:transparent;box-shadow:-16px 0 transparent,16px 0 transparent}22%{background:transparent;box-shadow:-16px 0 var(--k),16px 0 transparent}44%{background:var(--k);box-shadow:-16px 0 var(--k),16px 0 transparent}66%,82%{background:var(--k);box-shadow:-16px 0 var(--k),16px 0 var(--k)}}
 
 /* włącznik: kapsuła z kółkiem, po włączeniu fioletowe kółko z ptaszkiem */
 .btn.prz{justify-content:flex-start;height:46px;padding:0 16px 0 8px;font-size:14px}
@@ -84,7 +89,7 @@ details.wiecej[open]{display:grid;gap:12px}
 .chip:hover{transform:translateY(-2px);border-color:var(--line-2)}
 .chip.on{border-color:transparent;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
 
-@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}.btn[aria-busy=true]::after{animation:none}}
 
 /* rozmiar pliku: „Rozmiar [szerokość] × wysokość px” */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}

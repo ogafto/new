@@ -1,3 +1,4 @@
+import sharp from "sharp";
 import gotowe from "./pixel/ramki.json";
 import { png } from "./pixel/obraz";
 import PixelRamka from "./pixel/ramka.js";
@@ -29,7 +30,9 @@ export async function ramkaPng(ramka: string, format: Format, kolory: string[]) 
   const s: Spec | null = GOTOWE[Number(ramka)] ?? (zapisana && JSON.parse(zapisana.spec));
   if (!s) return null;
   const { W, H, dane } = PixelRamka.piksel({ ...s, materialy: s.materialy.map((m, i) => ({ ...m, kolor: kolory[i] ?? m.kolor })) }, format);
-  return png(dane, W, H);
+  const obraz = await png(dane, W, H);
+  // gotowe ramki są tylko na pokaz: wychodzą na tle strony, bez przezroczystego środka, więc zapisany podgląd nie nadaje się na ramkę
+  return GOTOWE[Number(ramka)] ? sharp(obraz).flatten({ background: "#07070a" }).png().toBuffer() : obraz;
 }
 
 // z czego składały się ostatnie ramki tej osoby: AI ma ułożyć następną inaczej

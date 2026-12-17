@@ -8,4 +8,5 @@ export const tools: Tool[] = [
   { key: "prefixy", name: "Prefixy", src: "/tools/generator-prefixow/index.html" },
   { key: "pixel-icon", name: "Pixel icon", src: "/tools/generator-ikon/index.html" },
   { key: "pixel-ramki", name: "Pixel ramki", src: "/tools/generator-ramek/index.html" },
+  { key: "modele-3d", name: "Modele 3D", src: "/tools/generator-modeli/index.html" },
 ];

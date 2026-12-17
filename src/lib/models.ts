@@ -1,5 +1,6 @@
 import sharp from "sharp";
 import { id } from "./auth/crypto";
+import { bbmodel } from "./bbmodel";
 import { all, one, run } from "./db";
 import { showCode } from "./icon-keys";
 import modele from "./pixel/modele.json";
@@ -91,24 +92,32 @@ let przyklady: Promise<Buffer> | undefined;
 export const obrazPrzykladow = () => (przyklady ??= arkusz(modele.flatMap((p) => { const m = PixelModel.zbuduj(PixelModel.popraw(p)); return WIDOKI.slice(0, 3).map((o) => widok(m, o, 200, 300)); }), 6, 200, 300));
 export const obrazModelu = (s: Spec) => { const m = PixelModel.zbuduj(s); return arkusz(WIDOKI.map((o) => widok(m, o, 280, 420)), 4, 280, 420); };
 
-// Paczka zasobów: od razu podmienia wybrany przedmiot, a komendy mogą użyć modelu jako afto:<nazwa>.
-// Z pluginami = true zamiast niej pliki do ItemsAdder, Oraxen i Nexo.
+// Jeden zip ze wszystkim: paczka zasobów do gry (też zip), pliki do pluginów, projekt do Blockbencha i tekstura.
+// Paczka zasobów od razu podmienia wybrany przedmiot, a komendy mogą użyć modelu jako afto:<nazwa>.
 const OD = 46, DO = 9999; // 46 = 1.21.4; stare i nowe pola muszą się zgadzać, inaczej gra odrzuca paczkę
-export async function paczka(model: string, jako: string, pluginy: boolean) {
+export async function paczka(model: string, jako: string) {
   const s = await projekt(model);
   if (!s || GOTOWE[Number(model)] || !PixelModel.TYPY[s.typ as Typ].jako.includes(jako)) return null;
   const m = PixelModel.zbuduj(s), json = (v: unknown) => JSON.stringify(v), obrazek = await tekstura(m);
   const bryla = { gui_light: "front", elements: m.elements, display: PixelModel.trzymanie(m, s) };
-  const nazwa = s.nazwa.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[^a-z0-9 ]/g, "").trim().replace(/ +/g, "_") || "model";
+  const nazwa = s.nazwa.toLowerCase().replace(/ł/g, "l").normalize("NFD").replace(/[^a-z0-9 ]/g, "").trim().slice(0, 24).trim().replace(/ +/g, "_") || "model"; // krócej, bo Windows nie rozpakuje ścieżki ponad 260 znaków
   const plik = `${nazwa}_${model.slice(0, 4)}`; // dwa modele o tej samej nazwie nie nadpiszą się po złączeniu paczek
-  if (pluginy) return { plik: `afto-${plik}-pluginy.zip`, dane: zip(plikiPluginow(`afto_${plik}`, s.nazwa, jako, bryla, obrazek)) };
-  const pliki: Record<string, Buffer | string> = {
+  const ns = `afto_${plik}`; // wszędzie ta sama nazwa, więc model poprawiony w Blockbenchu pasuje do paczki i do pluginów
+  const doGry: Record<string, Buffer | string> = {
     "pack.mcmeta": json({ pack: { description: `${s.nazwa} - afto.works`, pack_format: OD, supported_formats: [OD, DO], min_format: OD, max_format: DO } }),
     "pack.png": await widok(m, [14, 32, -38], 128, 128),
-    [`assets/afto/textures/item/${plik}.png`]: obrazek,
-    [`assets/afto/models/item/${plik}.json`]: json({ ...bryla, textures: { 0: `afto:item/${plik}`, particle: `afto:item/${plik}` } }),
-    [`assets/afto/items/${plik}.json`]: json({ model: { type: "minecraft:model", model: `afto:item/${plik}` } }),
+    [`assets/${ns}/textures/item/${ns}.png`]: obrazek,
+    [`assets/${ns}/models/item/${ns}.json`]: json({ ...bryla, textures: { 0: `${ns}:item/${ns}`, particle: `${ns}:item/${ns}` } }),
+    [`assets/afto/items/${plik}.json`]: json({ model: { type: "minecraft:model", model: `${ns}:item/${ns}` } }),
   };
-  for (const n of jako === "bow" ? ["bow", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2"] : [jako]) pliki[`assets/minecraft/models/item/${n}.json`] = json({ parent: `afto:item/${plik}` });
-  return { plik: `afto-${plik}.zip`, dane: zip(pliki) };
+  for (const n of jako === "bow" ? ["bow", "bow_pulling_0", "bow_pulling_1", "bow_pulling_2"] : [jako]) doGry[`assets/minecraft/models/item/${n}.json`] = json({ parent: `${ns}:item/${ns}` });
+  return {
+    plik: `${ns}_komplet.zip`,
+    dane: zip({
+      ...plikiPluginow(ns, s.nazwa, jako, bryla, obrazek),
+      [`Minecraft/${ns}.zip`]: zip(doGry),
+      [`Blockbench/${ns}.bbmodel`]: bbmodel(s.nazwa, ns, m.elements, bryla.display, obrazek, m.S),
+      [`Tekstury/${ns}.png`]: obrazek,
+    }),
+  };
 }

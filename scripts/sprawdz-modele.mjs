@@ -5,6 +5,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { bbmodel } from "../src/lib/bbmodel.ts";
 import { plikiPluginow } from "../src/lib/pluginy.ts";
 import { zip } from "../src/lib/zip.ts";
 
@@ -30,6 +31,16 @@ for (const g of gotowe) {
   const s = PixelModel.popraw(g);
   wGrze(s, g.nazwa);
   assert.deepEqual(PixelModel.popraw(JSON.parse(JSON.stringify(s))), s, `${g.nazwa}: model zapisany w bazie różni się od wygenerowanego`);
+  // projekt do Blockbencha: te same klocki, ścianki w całych pikselach tekstury
+  const m = PixelModel.zbuduj(s), b = JSON.parse(bbmodel(s.nazwa, "x", m.elements, PixelModel.trzymanie(m, s), Buffer.from("png"), m.S));
+  assert.ok(b.elements.length === m.elements.length && b.outliner.every((u, i) => u === b.elements[i].uuid) && b.resolution.width === m.S, `${g.nazwa}: zły bbmodel`);
+  const { namespace, folder, name } = b.textures[0];
+  assert.equal(`${namespace}:${folder}/${name}`, "x:item/x.png"); // ta sama ścieżka co w paczce, inaczej model po edycji traci teksturę
+  b.elements.forEach((e, i) => {
+    const o = m.elements[i].rotation;
+    assert.equal(e.rotation["xyz".indexOf(o?.axis ?? "x")], o?.angle ?? 0);
+    for (const [f, w] of Object.entries(e.faces)) assert.ok(m.elements[i].faces[f] ? w.texture === 0 && w.uv.every((v) => Number.isInteger(v) && v <= m.S) : w.texture === null, `${g.nazwa}: zła ścianka w bbmodel`);
+  });
   assert.equal(s.plyty.length, g.plyty.length, `${g.nazwa}: gubi płytę`);
   assert.equal(s.typ, g.typ);
   assert.deepEqual(Object.keys(s.mat), Object.keys(g.mat), `${g.nazwa}: gubi materiał`);

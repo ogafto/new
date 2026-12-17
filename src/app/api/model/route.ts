@@ -28,7 +28,7 @@ async function wlasciciel(req: Request) {
   return k && k.kind === "modele" && !k.disabled ? k.id : null;
 }
 
-// bez parametrów lista modeli; ?m=id to bryła do podglądu, z &obraz=1 miniatura, z &paczka=iron_sword paczka do gry (z &pluginy=1 pliki do ItemsAdder, Oraxen i Nexo)
+// bez parametrów lista modeli; ?m=id to bryła do podglądu, z &obraz=1 miniatura, z &paczka=iron_sword zip do pobrania
 export async function GET(req: Request) {
   const q = new URL(req.url).searchParams, m = q.get("m"), jako = q.get("paczka");
   if (!m) {
@@ -37,7 +37,7 @@ export async function GET(req: Request) {
   }
   if (m.length > 36) return blad("Złe zapytanie", 400);
   if (jako) {
-    const p = await paczka(m, jako, q.has("pluginy"));
+    const p = await paczka(m, jako);
     return p ? plik(p.dane, "application/zip", { "Content-Disposition": `attachment; filename="${p.plik}"` }) : blad("Nie ma takiego modelu", 404);
   }
   const wynik = q.has("obraz") ? await miniatura(m) : await modelDlaStrony(m);

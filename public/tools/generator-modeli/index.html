@@ -86,7 +86,6 @@ body{overflow:hidden}
     </div>
     <section class="karta wynik" id="wynik" hidden>
       <label class="wybor">Podmienia <select id="jako"></select></label>
-      <button class="btn" id="pluginy">ItemsAdder, Oraxen, Nexo</button>
       <button class="btn glowny" id="pobierz">Pobierz paczkę</button>
     </section>
   </main>
@@ -249,10 +248,10 @@ $('#jako').addEventListener('change', e => { S.jako[e.target.dataset.typ] = e.ta
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.m) wybierz(b.dataset.m);
-  else if ((b.id === 'pobierz' || b.id === 'pluginy') && model) {
+  else if (b.id === 'pobierz' && model) {
     laduje(b, true);
     try {
-      const r = await fetch(`/api/model?m=${model.id}&paczka=${$('#jako').value}${b.id === 'pluginy' ? '&pluginy=1' : ''}`); if (!r.ok) throw new Error();
+      const r = await fetch(`/api/model?m=${model.id}&paczka=${$('#jako').value}&v=2`); if (!r.ok) throw new Error(); // v=2: przeglądarka może jeszcze pamiętać zip sprzed zmiany zawartości
       const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = /filename="(.+?)"/.exec(r.headers.get('content-disposition'))?.[1] || 'afto-model.zip'; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
     } catch (er) { mig(b, 'Nie udało się'); }

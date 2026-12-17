@@ -1,6 +1,7 @@
 /*
- * Model 3D jako gotowe pliki do ItemsAdder, Oraxen i Nexo: w zipie są trzy foldery, każdy ułożony jak folder pluginu na serwerze.
+ * Model 3D jako gotowe pliki do ItemsAdder, Oraxen i Nexo: trzy foldery, każdy ułożony jak folder pluginu na serwerze.
  * Przedmiot jest osobny, zwykły miecz czy kilof na serwerze wygląda jak dotąd. Wszystko nazywa się id, więc kolejny model niczego nie nadpisze.
+ * CZYTAJ.txt opisuje cały zip, który składa paczka w models.ts.
  */
 type Bryla = { gui_light: string; elements: unknown; display: unknown };
 
@@ -11,8 +12,22 @@ export function plikiPluginow(id: string, nazwa: string, przedmiot: string, bryl
   const ia = `ItemsAdder/contents/${id}/resourcepack/assets/${id}`, nexo = `Nexo/pack/external_packs/${id}/assets/${id}`;
   return {
     "CZYTAJ.txt": `${nazwa} - afto.works
-Minecraft Java 1.21.4 lub nowszy. Weź tylko folder swojego pluginu, resztę pomiń.
+Minecraft Java 1.21.4 lub nowszy.
+
+Weź tylko to, czego potrzebujesz:
+Minecraft - gotowa paczka zasobów do gry
+ItemsAdder, Oraxen, Nexo - pliki do pluginu na serwerze
+Blockbench - model do edycji
+Tekstury - tekstura PNG
+
+MINECRAFT
+1. Plik ${id}.zip z folderu Minecraft wrzuć do folderu resourcepacks, bez rozpakowywania
+2. W grze wejdź w Opcje, Paczki zasobów i włącz paczkę
+3. Nowy wygląd ma teraz przedmiot minecraft:${przedmiot}
+
+PLUGINY
 Kopiuj pliki dokładnie tam, gdzie niżej. Nie podmieniaj całych folderów w plugins, bo skasujesz swoje pliki.
+Jeśli jakiegoś folderu nie ma, utwórz go.
 
 ItemsAdder
 1. Folder ItemsAdder/contents/${id} skopiuj do plugins/ItemsAdder/contents/
@@ -32,7 +47,13 @@ Nexo
 3. Na serwerze wpisz /nexo reload
 4. Przedmiot znajdziesz w /nexo inventory
 
-Jeśli jakiegoś folderu nie ma, utwórz go.
+EDYCJA W BLOCKBENCHU
+1. Otwórz plik ${id}.bbmodel w programie Blockbench
+2. Po zmianach wybierz File, Export, Export Block/Item Model i zapisz jako ${id}.json
+3. Podmień tym plikiem stary ${id}.json z folderu models/item: w swoim pluginie albo w paczce z folderu Minecraft (rozpakuj ją, gra czyta też zwykły folder)
+4. Zmienioną teksturę zapisz jako ${id}.png i podmień w folderze textures/item
+5. Tylko Oraxen: w nowym ${id}.json zamień ${id}:item/${id} na item/${id}
+6. W pluginie na koniec znowu /iazip (ItemsAdder), restart serwera (Oraxen) albo /nexo reload (Nexo)
 `,
     [`ItemsAdder/contents/${id}/configs/${id}.yml`]: `info:
   namespace: ${id}

@@ -90,7 +90,7 @@ body{overflow:hidden}
       <canvas id="duzy" aria-label="Podgląd ikony"></canvas>
       <span class="nazwa" id="nazwa"></span>
     </div>
-    <section class="karta wynik">
+    <section class="karta wynik" id="wynik" hidden>
       <div class="seg" data-k="skala"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button><button data-v="8">×8</button><button data-v="16">×16</button><button data-v="32">×32</button></div>
       <span class="wym" id="wym"></span>
       <button class="btn glowny" id="png">Pobierz PNG</button>
@@ -134,6 +134,7 @@ function ui() {
   kafle($('#moje'), S.moje, 'moje'); kafle($('#gotowe'), GOTOWE, 'gotowe');
   $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
   const wyb = S.ikona?.obraz;
+  $('#wynik').hidden = !S.moje.some(ik => ik.obraz === wyb); // gotowe ikony są tylko na pokaz, pobiera się to, co wygenerowane
   document.querySelectorAll('.siatka .chip').forEach(b => { const ik = (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i]; b.classList.toggle('on', ik.obraz === wyb); });
   document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
@@ -250,6 +251,7 @@ fetch('/api/ikona').then(r => r.json()).then(g => {
   GOTOWE = g; if (!S.ikona) S.ikona = GOTOWE[0];
   rysuj(); ui();
 }).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ikon, odśwież stronę'; });
+$('#duzy').addEventListener('contextmenu', e => { if ($('#wynik').hidden) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
 new ResizeObserver(rysuj).observe($('.szach'));
 </script>
 </body>

@@ -86,6 +86,7 @@ details.wiecej[open]{display:grid;gap:12px}
 
 /* kafelki wyboru (kolory, ikonki) */
 .chip{position:relative;aspect-ratio:1;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);cursor:pointer;padding:0;overflow:hidden;transition:transform .3s var(--ease),border-color .3s}
+.chip img{pointer-events:none} /* kafelek to przycisk: bez „Zapisz obraz” pod prawym klawiszem i po przytrzymaniu na telefonie */
 .chip:hover{transform:translateY(-2px);border-color:var(--line-2)}
 .chip.on{border-color:transparent;box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--ink)}
 

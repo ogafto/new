@@ -250,6 +250,7 @@ fetch('/api/ramka').then(r => r.json()).then(g => {
   if (S.kolory?.length !== ramka().kolory.length) S.kolory = [...ramka().kolory]; // gotowa ramka mogła się od tego czasu zmienić
   pobierz(); barwy(); ui();
 }).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ramek, odśwież stronę'; });
+$('#duzy').addEventListener('contextmenu', e => { if ($('#wynik').hidden) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
 new ResizeObserver(rysuj).observe($('.szach'));
 </script>
 </body>

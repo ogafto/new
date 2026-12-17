@@ -6,7 +6,7 @@ import { currentUser, isAdmin } from "./auth/session";
 /*
  * Płatny dostęp do Pixel icon, Pixel ramek i Modeli 3D (generowanie z AI). Kody sprzedajesz na Discordzie i tworzysz w panelu.
  * Kod jest do jednego generatora (`kind`) i działa przez `days` dni od wpisania na stronie, na najwyżej `max_icons` ikon,
- * ramek albo modeli, z przerwą COOLDOWN między nimi. Gotowe ikony są darmowe, gotowe ramki i modele tylko na pokaz,
+ * ramek albo modeli, z przerwą COOLDOWN między nimi. Gotowe ikony, ramki i modele są tylko na pokaz,
  * płatne jest zapytanie do AI.
  */
 

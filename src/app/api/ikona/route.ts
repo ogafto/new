@@ -68,7 +68,7 @@ const WIERSZ = /^[.wkroygbpmncsd#*1234]{16}$/;
 const blad = (tekst: string, status: number) => Response.json({ blad: tekst }, { status });
 const lista = (v: unknown, ile: number, dl: number) => (Array.isArray(v) ? v.slice(0, ile).map((x) => String(x).slice(0, dl)) : []);
 
-// gotowe ikony z obrazkami, darmowe dla każdego
+// gotowe ikony z obrazkami, na stronie tylko na pokaz
 export async function GET() {
   const ikony = await Promise.all(gotowe.map(async (g) => ({ nazwa: g.nazwa, obraz: await ikonaPng(g.mapa) })));
   return Response.json(ikony, { headers: { "Cache-Control": process.env.NODE_ENV === "development" ? "no-store" : "public, max-age=3600, s-maxage=86400" } });

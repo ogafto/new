@@ -270,7 +270,7 @@ input[type=color]{pointer-events:none}
 .zamek-ikona{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:rgba(139,108,255,.14);color:var(--accent-2)}
 .zamek-ikona svg{width:26px;height:26px}
 .zamek-kod{display:grid;gap:10px;width:100%;margin-top:6px;padding-top:22px;border-top:1px solid var(--line)}
-.zamek-kod p{max-width:none;font-size:14px}
+.zamek .zamek-kod p{max-width:none;padding:0 16px;font-size:14px;text-align:left} /* mocniej niż .zamek p niżej; od lewej, na równi z tekstem w polu */
 .zamek h1{margin:0;font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:500;letter-spacing:-.02em}
 .zamek p{margin:0;max-width:34ch;color:var(--muted)}
 .zamek .czat-pole input{text-transform:uppercase;letter-spacing:.06em}

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CODE_DAYS, type Tool } from "@/lib/tools";
 import { DISCORD } from "@/lib/site";
+import { DiscordIcon } from "../ui/Discord";
 
 /*
  * Start zakładki /narzedzia: hero jak grafiki z Discorda (napis, pole opisu, ceny, przechylona ściana z wynikami
@@ -145,13 +146,13 @@ function Pole({ tools, cel, setCel }: { tools: Tool[]; cel: string; setCel: (k: 
           </button>
         ))}
       </div>
-      <p className="px-4 text-[14px] text-dim">
-        Kod na {CODE_DAYS} dni kupisz{" "}
-        <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="text-muted underline-offset-4 transition-colors duration-300 hover:text-ink hover:underline">
-          na Discordzie
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href={DISCORD} target="_blank" rel="noopener noreferrer" className="btn btn-outline h-[48px] gap-2.5 px-5">
+          <DiscordIcon className="size-[18px]" />
+          Kup kod na Discordzie
         </a>
-        .
-      </p>
+        <span className="text-[14px] text-dim">Kod na {CODE_DAYS} dni</span>
+      </div>
     </div>
   );
 }

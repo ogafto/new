@@ -184,7 +184,7 @@ $('#czat').addEventListener('submit', async e => {
 });
 // zdjęcia i screeny, na których AI ma się wzorować; idą z najbliższą wiadomością, nigdzie ich nie zapisujemy
 const screeny = wzory({ tekst: $('#opis'), lista: $('#sc') });
-const st = studio({ kod: '/api/ikona/kod?co=ramki', czego: 'ramek', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
+const st = studio({ kod: '/api/ikona/kod?co=ramki', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
 
 // ramki wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane projekty na id (do usunięcia po 31 stycznia 2027)
 async function stare() {

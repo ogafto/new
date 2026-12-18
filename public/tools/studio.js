@@ -1,10 +1,10 @@
 /*
  * Wspólne dla generatorów z AI (ikony, ramki, modele): zamek z kodem z Discorda, pole jak w czacie, kręcące się kółko
  * na scenie, póki AI pracuje, i biblioteka (Wygenerowane / Gotowe) jako przewijany pasek. Wygląd w afto.css (.studio, .zamek).
- * studio({ kod: adres stanu kodu, czego: 'ikon', naDostep(d), nowa() }) → { dostep, zajety, stan, kontekst, zakladka, trwa }
+ * studio({ kod: adres stanu kodu, naDostep(d), nowa() }) → { dostep, zajety, stan, kontekst, zakladka, trwa }
  */
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- wołane ze stron generatorów
-function studio({ kod, czego, naDostep, nowa }) {
+function studio({ kod, naDostep, nowa }) {
   const $ = s => document.querySelector(s);
   const wyslij = $('#wyslij'), strzalka = wyslij.firstElementChild;
   let trwa = false, czekam = 0, odlicz = 0, otwarte = false;
@@ -28,11 +28,18 @@ function studio({ kod, czego, naDostep, nowa }) {
 
   // Płatny dostęp: bez kodu całe narzędzie jest zamknięte, a serwer nie poda też przykładów
   const kodStan = (t, zle) => { $('#kod-stan').textContent = t || ''; $('#kod-stan').classList.toggle('zle', !!zle); };
+  // strona mogła zacząć słuchać później niż przyszedł stan kodu: na „kod?” wysyłamy go jeszcze raz
+  let stanKodu = null;
+  addEventListener('message', e => { if (e.origin === location.origin && e.data?.afto === 'kod?' && stanKodu) parent.postMessage(stanKodu, location.origin); });
   async function dostep(d, blad) {
     d = d || await fetch(kod).then(r => r.json()).catch(() => ({ dostep: false }));
     $('#zamek').hidden = !!d.dostep; $('#studio').hidden = !d.dostep;
+    const wRamce = parent !== window; // na afto.works nagłówek nad ramką pokazuje, ile jeszcze ważny jest kod
+    stanKodu = { afto: 'kod', dostep: !!d.dostep, admin: !!d.admin, expires: d.expires || 0 };
+    if (wRamce) parent.postMessage(stanKodu, location.origin);
     if (!d.dostep) return kodStan(blad || d.blad, true);
-    $('#konto').textContent = d.admin ? '' : `Zostało ${czego}: ${d.left} · do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}`;
+    // tylko czas kodu, bez liczby sztuk (ilości będą w pakietach na kontach); na afto.works czas jest w nagłówku nad ramką
+    $('#konto').textContent = d.admin || wRamce ? '' : `Kod ważny do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}`;
     if (d.wait) odliczaj(d.wait);
     if (!otwarte) { otwarte = true; naDostep?.(d); }
   }

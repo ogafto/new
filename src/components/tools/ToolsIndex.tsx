@@ -17,7 +17,7 @@ import ToolsHub from "./ToolsHub";
  * Zakładka „Narzędzia”: wspólny układ z app/narzedzia/layout.tsx. Z lewej menu (Start, pod nim narzędzia, płatne z ceną), u góry nazwa
  * narzędzia z ceną, pod spodem generator w ramce. Każde narzędzie ma własny adres (/narzedzia/<key>),
  * a układ zostaje przy przechodzeniu między nimi: raz otwarty generator zostaje w tle i nie gubi tego, co ktoś ustawił.
- * Gdy adres nie jest narzędziem (np. /narzedzia/cennik), w miejscu generatora jest treść strony (children).
+ * Gdy adres nie jest narzędziem (404), w miejscu generatora jest treść strony (children).
  * Samo /narzedzia (Start) to przegląd: hero z polem opisu i kafelki wszystkich narzędzi (ToolsHub).
  */
 
@@ -100,12 +100,6 @@ const ICON: Record<string, React.ReactNode> = {
   ),
   "modele-3d": <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5" />,
   "": <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />,
-  cennik: (
-    <>
-      <path d="M4 7h16v10H4z" />
-      <circle cx="12" cy="12" r="2.5" />
-    </>
-  ),
 };
 
 function Icon({ k }: { k: string }) {
@@ -116,8 +110,12 @@ function Icon({ k }: { k: string }) {
   );
 }
 
-// podstrony układu, które nie są narzędziami (ich treść przychodzi jako children)
-const PAGES: Record<string, string> = { cennik: "Cennik" };
+// ile jeszcze ważny jest kod, np. „6 dni 23 godz.”
+function zostalo(ms: number) {
+  const h = Math.floor(ms / 3.6e6), d = Math.floor(h / 24);
+  if (!d) return h ? `${h} godz.` : `${Math.max(1, Math.ceil(ms / 6e4))} min`;
+  return `${d === 1 ? "1 dzień" : `${d} dni`}${h % 24 ? ` ${h % 24} godz.` : ""}`;
+}
 
 export default function ToolsIndex({ tools, children }: { tools: Tool[]; children: React.ReactNode }) {
   const loaded = useLoaded();
@@ -127,18 +125,43 @@ export default function ToolsIndex({ tools, children }: { tools: Tool[]; childre
   const path = usePathname();
   const slug = path.split("/")[2];
   const active = tools.find((t) => t.key === slug);
-  const title = active?.name ?? (slug ? PAGES[slug] : undefined);
+  const title = active?.name;
   const [opened, setOpened] = useState<string[]>(active ? [active.key] : []);
   if (active && !opened.includes(active.key)) setOpened([...opened, active.key]);
   const navRef = useRef<HTMLElement>(null);
+  // stan kodu, który generator z AI wysyła z ramki (studio.js): klucz narzędzia → pozostały czas, null = bez kodu (cena)
+  // shortcut: czas liczony przy wiadomości z ramki, przy stronie otwartej godzinami nie odlicza na bieżąco
+  const [kody, setKody] = useState<Record<string, string | null>>({});
+  useEffect(() => {
+    const on = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.afto !== "kod") return;
+      const t = tools.find((x) => (document.getElementById(`tool-${x.key}`) as HTMLIFrameElement | null)?.contentWindow === e.source);
+      const ms = Number(e.data.expires) - Date.now();
+      if (t) setKody((k) => ({ ...k, [t.key]: e.data.dostep && !e.data.admin && ms > 0 ? zostalo(ms) : null }));
+    };
+    window.addEventListener("message", on);
+    // ramka mogła wysłać stan, zanim zaczęliśmy słuchać: prośba o powtórkę (odpowiada studio.js)
+    for (const t of tools) (document.getElementById(`tool-${t.key}`) as HTMLIFrameElement | null)?.contentWindow?.postMessage({ afto: "kod?" }, location.origin);
+    return () => window.removeEventListener("message", on);
+  }, [tools]);
 
   useEffect(() => {
     lenisNow = lenis;
+    // ruch myszy nad samą stroną (nad ramką zdarzenia idą do niej): blokada z panelu nie może zostać, np. gdy ramka
+    // schowała się pod kursorem po „wstecz” na myszce i „pointerleave” nie przyszedł; bez tego Start się nie przewijał
+    const free = () => lockPage(false);
+    window.addEventListener("pointermove", free, { passive: true });
     return () => {
+      window.removeEventListener("pointermove", free);
       lockPage(false);
       lenisNow = undefined;
     };
   }, [lenis]);
+
+  // inna podstrona: panel poprzedniego generatora jest schowany, strona ma się przewijać
+  useEffect(() => {
+    lockPage(false);
+  }, [path]);
 
   // opis wpisany na Starcie trafia do pola w generatorze; gdy ten jeszcze się wczytuje, bierze go sam (studio.js)
   const activeKey = active?.key;
@@ -199,7 +222,6 @@ export default function ToolsIndex({ tools, children }: { tools: Tool[]; childre
               ),
             )}
             <div className="contents lg:mt-3 lg:block lg:border-t lg:border-line lg:pt-3">
-              {item("cennik", "Cennik")}
               <a
                 href={DISCORD}
                 target="_blank"
@@ -220,13 +242,11 @@ export default function ToolsIndex({ tools, children }: { tools: Tool[]; childre
           >
             <div className={`flex-wrap items-center gap-x-4 gap-y-2 px-2 sm:px-0 ${slug ? "flex" : "hidden"}`}>
               {title && <h1 className="text-[28px] leading-tight font-medium tracking-tight sm:text-[34px]">{title}</h1>}
-              {active?.price ? (
-                <span className="rounded-full bg-accent/15 px-3 py-1 text-[14px] whitespace-nowrap text-accent-2">{priceLabel(active)}</span>
-              ) : null}
-              {active?.price ? (
-                <Link href="/narzedzia/cennik" scroll={false} className="text-[14px] text-muted underline-offset-4 transition-colors duration-300 hover:text-ink hover:underline">
-                  Jak kupić kod
-                </Link>
+              {/* z kodem: ile jeszcze ważny; bez kodu: cena; zanim generator powie, nic */}
+              {active?.price && active.key in kody ? (
+                <span className="rounded-full bg-accent/15 px-3 py-1 text-[14px] whitespace-nowrap text-accent-2">
+                  {kody[active.key] ? `Kod ważny jeszcze ${kody[active.key]}` : priceLabel(active)}
+                </span>
               ) : null}
             </div>
 

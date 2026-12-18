@@ -23,7 +23,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     })),
     { url: `${site.url}/narzedzia`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
     ...tools.map((t) => ({ url: `${site.url}/narzedzia/${t.key}`, lastModified: now, changeFrequency: "monthly" as const, priority: 0.6 })),
-    { url: `${site.url}/narzedzia/cennik`, lastModified: now, changeFrequency: "monthly", priority: 0.5 },
     { url: `${site.url}/polityka-prywatnosci`, lastModified: now, changeFrequency: "yearly", priority: 0.2 },
   ];
 }

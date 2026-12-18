@@ -168,7 +168,7 @@ $('#czat').addEventListener('submit', async e => {
 });
 // zdjęcia i screeny, na których AI ma się wzorować; idą z najbliższą wiadomością, nigdzie ich nie zapisujemy
 const screeny = wzory({ tekst: $('#opis'), lista: $('#sc') });
-const st = studio({ kod: '/api/ikona/kod', czego: 'ikon', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
+const st = studio({ kod: '/api/ikona/kod', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
 
 // ikony wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane mapy na obrazki (do usunięcia po 31 stycznia 2027)
 async function stare() {

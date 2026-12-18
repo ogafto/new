@@ -235,7 +235,7 @@ $('#czat').addEventListener('submit', async e => {
 });
 const wzor = wzory({ tekst: $('#opis'), lista: $('#wzory') }); // zdjęcia i screeny jako wzór, nigdzie ich nie zapisujemy
 // przykłady serwer podaje tylko z kodem; ?m=id otwiera konkretny model, z tego korzysta lista w panelu
-const st = studio({ kod: '/api/ikona/kod?co=modele', czego: 'modeli', nowa: () => { nowy = true; ui(); }, naDostep: () => lista().then(() => {
+const st = studio({ kod: '/api/ikona/kod?co=modele', nowa: () => { nowy = true; ui(); }, naDostep: () => lista().then(() => {
   st.zakladka(L.moje.length ? 'moje' : 'gotowe');
   const id = new URLSearchParams(location.search).get('m') || S.wyb; if (id) wybierz(id); else ui();
   if (gl) requestAnimationFrame(petla);

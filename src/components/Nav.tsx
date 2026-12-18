@@ -220,7 +220,8 @@ export default function Nav({ categories, latest }: { categories: NavCategory[];
         {mobile && (
           <motion.div
             id="menu"
-            className="absolute inset-x-0 top-0 h-[100svh] overflow-y-auto bg-bg px-5 pt-[calc(env(safe-area-inset-top)+6.5rem)] pb-10 sm:px-10 lg:hidden"
+            data-lenis-prevent // Lenis stoi przy otwartym menu i blokował każdy ruch palcem, także przesuwanie kart Portfolio w bok
+            className="absolute inset-x-0 top-0 h-[100svh] overflow-y-auto overscroll-contain bg-bg px-5 pt-[calc(env(safe-area-inset-top)+6.5rem)] pb-10 sm:px-10 lg:hidden"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0, transition: { duration: 0.3 } }}

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth/session";
 import { createKey, isKind, setKeyDisabled, showCode } from "@/lib/icon-keys";
 import { deleteSample, setSample, type SampleSide } from "@/lib/icon-samples";
+import { ustawWzor } from "@/lib/models";
 
 /* Pixel icon, Pixel ramki i Modele 3D w panelu: tworzenie i wyłączanie kodów dostępu do generowania z AI, wybór wzorców dla AI. */
 
@@ -41,5 +42,12 @@ export async function markSample(sampleId: string, side: SampleSide, on: boolean
 export async function removeSample(sampleId: string) {
   await requireAdmin();
   await deleteSample(sampleId);
+  revalidatePath("/panel/admin/ikony");
+}
+
+// wygenerowany model jako przykład dla AI przy następnych modelach
+export async function markModel(modelId: string, on: boolean) {
+  await requireAdmin();
+  await ustawWzor(modelId, on);
   revalidatePath("/panel/admin/ikony");
 }

@@ -316,6 +316,13 @@ const SCHEMA = [
     mapa_on INTEGER NOT NULL DEFAULT 0,
     created_at INTEGER NOT NULL
   )`,
+  // Pixel icon: wygenerowane ikony, żeby dało się je poprawić i animować; ikona to JSON: mapa stylu afto albo { styl, kolory, mapa }
+  `CREATE TABLE IF NOT EXISTS icons (
+    id TEXT PRIMARY KEY,
+    nazwa TEXT NOT NULL,
+    ikona TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  )`,
   // Pixel ramki: projekty wygenerowanych ramek (spec to JSON); przeglądarka zna tylko id, nazwę i kolory
   `CREATE TABLE IF NOT EXISTS frames (
     id TEXT PRIMARY KEY,
@@ -340,7 +347,7 @@ const SCHEMA = [
  * dokleja się automatycznie.
  */
 const PREFIX = "afto_";
-const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers", "icon_keys", "icon_samples", "frames", "models"];
+const TABLES = ["users", "sessions", "invites", "verification_codes", "projects", "categories", "inquiries", "pageviews", "events", "orders", "cms_sites", "cms_collections", "cms_entries", "meta", "settings", "logs", "payments", "expenses", "brand_assets", "brand_colors", "order_files", "offers", "icon_keys", "icon_samples", "icons", "frames", "models"];
 // tylko odwołania do tabel (po FROM/JOIN/INTO/UPDATE/…), nie aliasy kolumn typu „COUNT(*) pageviews”
 const TABLE_RE = new RegExp(`\\b(FROM|JOIN|INTO|UPDATE|EXISTS|REFERENCES|ON|TABLE)(\\s+)(${TABLES.join("|")})\\b`, "gi");
 export const sql = (q: string) => q.replace(TABLE_RE, (_, kw, sp, t) => `${kw}${sp}${PREFIX}${t}`);
@@ -355,6 +362,8 @@ const COLUMNS: Record<string, Record<string, string>> = {
   cms_sites: { secret_key: "TEXT", last_seen: "INTEGER", last_origin: "TEXT", schema_at: "INTEGER" },
   cms_collections: { item: "TEXT", hint: "TEXT", seeded: "INTEGER" },
   icon_keys: { kind: "TEXT NOT NULL DEFAULT 'ikony'" },
+  models: { wzor: "INTEGER" }, // 1 = admin zaznaczył model jako wzór dla AI
+  icons: { klatki: "TEXT" }, // własna animacja od AI: { ms, kolory, klatki }
 };
 
 async function migrate(client: Client) {
@@ -366,7 +375,7 @@ async function migrate(client: Client) {
 }
 
 // podbij przy zmianie schematu — serwer dev przeładuje połączenie i dopisze tabele
-const VERSION = 19;
+const VERSION = 23;
 const g = globalThis as unknown as { __afto_db?: Promise<Client>; __afto_v?: number };
 
 async function init() {

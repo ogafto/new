@@ -119,10 +119,11 @@ export const setKeyDisabled = (keyId: string, off: boolean) => run("UPDATE icon_
 export const naLocalhoscie = (req: Request) =>
   process.env.NODE_ENV === "development" && /^(localhost|127\.0\.0\.1)(:|$)/.test(req.headers.get("host") ?? "") && req.headers.get("sec-fetch-site") === "same-origin";
 
-// Czy ta osoba ma kupiony kod (także już wykorzystany) albo jest adminem. Nie sprawdza limitu: to do generowania służy keyProblem i claim.
-export async function kupiony(req: Request, kind: Kind) {
+// Czyje są wygenerowane rzeczy: id kodu z ciasteczka (także wykorzystanego) albo „admin”; null, gdy ktoś nie ma kodu.
+// Nie sprawdza limitu: to do generowania służy keyProblem i claim.
+export async function wlasciciel(req: Request, kind: Kind) {
   const u = await currentUser();
-  if ((u && isAdmin(u)) || (kind !== "ikony" && naLocalhoscie(req))) return true;
+  if ((u && isAdmin(u)) || naLocalhoscie(req)) return "admin";
   const k = await keyFromCookie(kind);
-  return !!k && k.kind === kind && !k.disabled;
+  return k && k.kind === kind && !k.disabled ? k.id : null;
 }

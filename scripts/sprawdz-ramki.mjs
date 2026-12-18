@@ -50,4 +50,20 @@ for (const t of [json, "```json\n" + json + "\n```", "Oto ramka:\n" + json]) ass
 for (const t of ["", "Nie mogę", json.slice(0, 900)]) assert.throws(() => PixelRamka.zTekstu(t), SyntaxError);
 // kolor z opisu ma się pojawić na ramce bez zmian
 for (const kolor of ["#ff0000", "#1f6bff", "#ffd700", "#8ee61a", "#ff69b4", "#800080", "#8f97a8", "#26262f"]) assert.equal(PixelRamka.rampa(kolor, "metal")[3], kolor, `${kolor}: zmieniony kolor`);
+// animacje: 16 klatek, bez półprzezroczystych pikseli, prawie każda inna niż pierwsza (błysk przez chwilę jest poza ramką, a sztywna ramka w „ruch” ma tylko błysk); nieznany ruch to jedna klatka
+for (const spec of gotowe) for (const ruch of PixelRamka.RUCHY) {
+  const f = PixelRamka.film(spec, "embed", ruch), d = f.W * f.H * 4, inne = new Set();
+  assert.equal(f.klatek, 16, `${spec.nazwa} ${ruch}: zła liczba klatek`);
+  assert.equal(f.data.length, d * 16);
+  for (let i = 3; i < f.data.length; i += 4) assert.ok(f.data[i] === 0 || f.data[i] === 255, `${spec.nazwa} ${ruch}: półprzezroczysty piksel`);
+  for (let k = 1; k < 16; k++) if (!Buffer.from(f.data.buffer, k * d, d).equals(Buffer.from(f.data.buffer, 0, d))) inne.add(k);
+  assert.ok(inne.size >= (["blysk", "ruch"].includes(ruch) ? 8 : 15), `${spec.nazwa} ${ruch}: animacja stoi`);
+}
+assert.equal(PixelRamka.film(gotowe[0], "embed", "?").klatek, 1);
+assert.deepEqual(PixelRamka.film(gotowe[0], "kwadrat", null).data, PixelRamka.piksel(gotowe[0], "kwadrat").dane);
+// poprawka: AI odsyła tylko zmienione pola, reszta i układ desek zostają ze starej ramki
+const stara = PixelRamka.popraw(gotowe[1]), poprawiona = PixelRamka.zTekstu(JSON.stringify({ nazwa: "Inna nazwa", materialy: [{ id: "a", kolor: "#ffd700", rodzaj: "metal" }] }), stara);
+assert.equal(poprawiona.ziarno, stara.ziarno);
+assert.deepEqual(poprawiona.materialy.map((m) => m.kolor), ["#ffd700", ...stara.materialy.slice(1).map((m) => m.kolor)]);
+assert.deepEqual({ ...poprawiona, nazwa: stara.nazwa, materialy: stara.materialy }, stara);
 console.log(`OK, ${ile} ramek`);

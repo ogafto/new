@@ -24,7 +24,8 @@ h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
 .kol input::-moz-color-swatch{border:0;border-radius:999px}
 .suw{display:grid;gap:6px}
 .scena{position:relative;min-height:0}
-.szach{position:absolute;inset:0;display:grid;place-items:center;padding:48px}
+.szach{position:absolute;inset:0;display:grid;place-items:center;padding:48px 48px 92px}
+.strona{display:none}.strona.on{display:grid;gap:12px}
 .szach canvas{width:100%;height:100%;max-height:440px;object-fit:contain;image-rendering:pixelated}
 .siatka-p{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .chip.jak{display:grid;place-items:center;font-size:20px;font-weight:500;color:var(--muted)}
@@ -33,7 +34,7 @@ h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
   body{overflow:auto}
   .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
   .scena{display:contents}
-  .szach{order:-1;position:sticky;top:0;z-index:2;height:32vh;min-height:170px;padding:18px;border-bottom:1px solid var(--line)}
+  .szach{order:-1;position:sticky;top:0;z-index:2;height:44vh;min-height:260px;padding:18px 18px 110px;border-bottom:1px solid var(--line)}
   .panel{order:1;overflow:visible;margin:12px 10px;padding:12px;border-radius:24px}
 }
 .w-ramce .panel>h1{display:none}
@@ -50,6 +51,8 @@ h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
 <div class="app">
 <aside class="panel">
 <h1>Generator napisów pikselowych</h1>
+<div class="zakladki"><button type="button" data-z="napis" class="on">Napis</button><button type="button" data-z="ksztalt">Kształt</button></div>
+<div class="strona on" id="z-napis">
 <div class="linia otw" data-g="c">
 <div class="l-gl"><button type="button" class="l-otw" aria-expanded="true"><span class="l-tekst"></span></button></div>
 <div class="l-tresc">
@@ -89,6 +92,8 @@ h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
 </details>
 </div>
 </div>
+</div>
+<div class="strona" id="z-ksztalt">
 <div class="karta">
 <div class="tyt">Kształt</div>
 <div class="suw"><div class="g"><span>Głębia 3D</span><b id="v_gl"></b></div><input type="range" id="gl" min="0" max="3" value="2"></div>
@@ -97,14 +102,11 @@ h1{margin:4px 6px 2px;font-size:18px;font-weight:500;letter-spacing:-.01em}
 <div class="suw"><div class="g"><span>Przesunięcie 2 linijki</span><b id="v_prz"></b></div><input type="range" id="prz" min="-12" max="12" value="0"></div>
 <label class="ch"><input type="checkbox" id="ostre"> Ostre rogi obrysu</label>
 </div>
-<div class="karta">
-<div class="tyt">Pobierz</div>
-<div class="seg" id="skale"><button type="button" data-k="1">×1</button><button type="button" data-k="4">×4</button><button type="button" data-k="8" class="on">×8</button><button type="button" data-k="16">×16</button></div>
-<label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="1" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label>
-<button class="btn glowny" id="pob">Pobierz PNG</button>
 </div>
 </aside>
-<main class="scena"><div class="szach tlo-sceny"><canvas id="duzy" aria-label="Podgląd napisu"></canvas></div></main>
+<main class="scena"><div class="szach tlo-sceny"><canvas id="duzy" aria-label="Podgląd napisu"></canvas>
+<div class="dol"><div class="seg" id="skale"><button type="button" data-k="1">×1</button><button type="button" data-k="4">×4</button><button type="button" data-k="8" class="on">×8</button><button type="button" data-k="16">×16</button></div><label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="1" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label><div class="prawo"><button class="btn glowny" id="pob">Pobierz PNG</button></div></div>
+</div></main>
 </div>
 <script>
 const G={
@@ -324,6 +326,7 @@ document.querySelector('.panel').addEventListener('click',e=>{
   else if(b.classList.contains('l-usun')){pokazDol=false;$('t2').value='';rozwin('c');odswiez()}
 });
 $('pob').onclick=pobierz;
+document.querySelector('.zakladki').onclick=e=>{const b=e.target.closest('button');if(!b)return;document.querySelectorAll('.zakladki button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.strona').forEach(x=>x.classList.toggle('on',x.id==='z-'+b.dataset.z))};
 ustawPreset(1,'d');
 zaznacz('d','=');
 ustawPreset(0,'c');

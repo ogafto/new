@@ -17,11 +17,8 @@ button,input,select{font:inherit;color:inherit}
 ::selection{background:var(--accent);color:#fff}
 :focus-visible{outline:2px solid var(--accent-2);outline-offset:2px}
 
-/* tło sceny: delikatna siatka linii jak w hero strony, bez poświaty za napisem */
-.tlo-sceny{background:
-  linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
-  linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px) 0 0/64px 64px,
-  var(--bg)}
+/* tło sceny: gładkie, bez siatki i poświaty */
+.tlo-sceny{background:var(--bg)}
 
 /* karta i tytuł sekcji (kropka jak w etykietach strony) */
 .karta{background:var(--surface);border:1px solid var(--line);border-radius:20px}
@@ -95,6 +92,26 @@ details.wiecej[open]{display:grid;gap:12px}
 /* rozmiar pliku: „Rozmiar [szerokość] × wysokość px” */
 input[type=number]{-moz-appearance:textfield;appearance:textfield}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+/* darmowe narzędzia: pasek na dole sceny (rozmiar po lewej, pobieranie po prawej), jak pasek w generatorach z AI */
+.dol{position:absolute;left:12px;right:12px;bottom:12px;z-index:3;display:flex;align-items:center;gap:8px;pointer-events:none;container-type:inline-size}
+@container (max-width:640px){.dol .wym{display:none}}
+.dol>*{pointer-events:auto}
+.dol .prawo{display:flex;gap:8px;margin-left:auto}
+.dol .btn{height:44px;padding:0 18px;font-size:14px;background-color:var(--panel)}
+.dol .btn.glowny{background:var(--ink)}
+.dol .seg{grid-auto-columns:auto;min-width:0;overflow-x:auto;scrollbar-width:none;background-color:var(--panel)}
+.dol .seg button{min-width:max-content;height:34px;padding:0 12px;font-size:13.5px}
+.dol .rozm{height:44px;padding:0 16px 0 18px;background:var(--panel)}
+.dol .rozm span:first-child{margin-right:0}
+.dol .wym{flex:none;padding:0 6px;color:var(--muted);font-size:13.5px;font-variant-numeric:tabular-nums}
+@media (max-width:820px){
+  .dol{left:8px;right:8px;bottom:8px;gap:6px;flex-wrap:wrap} /* co się nie mieści, schodzi do drugiego rzędu na całą szerokość */
+  .dol .prawo{flex:1 0 auto}
+  .dol .prawo .btn{flex:1}
+  .dol .btn{height:40px;padding:0 14px}
+  .dol .rozm{height:40px;padding:0 12px}
+  .dol .rozm span:first-child,.dol .rozm span:last-child,.dol .wym{display:none}
+}
 .rozm{display:flex;align-items:center;gap:8px;height:46px;padding:0 18px 0 20px;border-radius:999px;border:1px solid var(--line-2);color:var(--muted);font-size:14px;cursor:text}
 .rozm span:first-child{margin-right:auto}
 .rozm input{width:88px;height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--ink);font-size:14px;text-align:right;outline:none;font-variant-numeric:tabular-nums;transition:border-color .3s}
@@ -136,3 +153,137 @@ input[type=color]{pointer-events:none}
 .dodaj{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;border-radius:999px;border:1px dashed var(--line-2);background:none;color:var(--muted);font-size:14px;cursor:pointer;transition:color .3s,border-color .3s}
 .dodaj:hover{color:var(--ink);border-color:rgba(255,255,255,.4)}
 .dodaj b{font-size:18px;font-weight:400;line-height:1}
+/* ---------- generatory z AI (ikony, ramki, modele, ../studio.js): scena u góry, pod nią biblioteka i pole jak w czacie ---------- */
+.studio[hidden],.zamek[hidden],:is(.studio,.zamek) [hidden]{display:none!important}
+.z-ai body{overflow:hidden}
+.studio{display:grid;grid-template-rows:minmax(0,1fr) auto auto;gap:12px;height:100vh;height:100dvh;padding:14px}
+.w-ramce body{background:none}
+.w-ramce .studio,.w-ramce .zamek{padding:0}
+.w-ramce .zamek{border:1px solid var(--line);border-radius:28px;padding:14px}
+/* scena: nazwa i stan kodu, podgląd, pod spodem opcje i pobieranie */
+:is(.studio,.zamek) .scena{display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;min-height:260px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
+:is(.studio,.zamek) .scena-gora{display:flex;align-items:baseline;gap:12px;padding:16px 20px 0}
+:is(.studio,.zamek) .nazwa{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;font-size:15px;font-weight:500}
+:is(.studio,.zamek) .konto{flex:none;color:var(--dim);font-size:13px;font-variant-numeric:tabular-nums}
+:is(.studio,.zamek) .podglad{position:relative;display:grid;place-items:center;min-height:0;padding:12px;overflow:hidden}
+:is(.studio,.zamek) .podglad canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges;transition:opacity .4s}
+.trwa .studio .podglad canvas{opacity:.18}
+:is(.studio,.zamek) .pasek{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:0 12px 12px}
+:is(.studio,.zamek) .pasek .opcje{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-right:auto;min-width:0}
+:is(.studio,.zamek) .pasek .seg{grid-auto-columns:auto;max-width:100%;overflow-x:auto;scrollbar-width:none;background-color:var(--panel)}
+:is(.studio,.zamek) .pasek .seg button{min-width:max-content;height:34px;padding:0 13px;font-size:13.5px}
+:is(.studio,.zamek) .pasek .btn{height:44px;padding:0 18px;font-size:14px;background-color:var(--panel)}
+:is(.studio,.zamek) .pasek .btn.glowny{background:var(--ink)}
+:is(.studio,.zamek) .pasek .btn.glowny:hover{background:#fff}
+:is(.studio,.zamek) .rozwijka{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 18px;border-radius:999px;border:1px solid var(--line-2);background:var(--panel);color:var(--muted);font-size:13.5px;cursor:pointer;transition:border-color .3s}
+:is(.studio,.zamek) .rozwijka:hover,:is(.studio,.zamek) .rozwijka[aria-expanded=true]{border-color:rgba(255,255,255,.4)}
+:is(.studio,.zamek) .rozwijka b{color:var(--ink);font-weight:500}
+:is(.studio,.zamek) .rozwijka::after{content:"";width:6px;height:6px;margin-left:2px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .3s var(--ease)}
+:is(.studio,.zamek) .rozwijka[aria-expanded=true]::after{transform:translateY(1px) rotate(-135deg)}
+/* rozwinięty wybór animacji: ta sama rzecz w każdej animacji, przewijany pasek */
+/* wysuwane okienko nad przyciskiem (animacja, format, rozmiar, „Podmienia”): szkło nad sceną, miejsce liczy studio.js */
+:is(.studio,.zamek) .scena{position:relative}
+:is(.studio,.zamek) .wysuw{position:absolute;z-index:5;display:grid;grid-template-columns:repeat(var(--kol,4),auto);gap:6px;max-width:calc(100% - 16px);max-height:calc(100% - 96px);overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding:8px;border-radius:24px;
+  background:linear-gradient(180deg,rgba(255,255,255,.09),rgba(255,255,255,.03)) rgba(22,22,30,.52);-webkit-backdrop-filter:blur(26px) saturate(1.8);backdrop-filter:blur(26px) saturate(1.8);
+  border:1px solid rgba(255,255,255,.13);box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 28px 60px -18px rgba(0,0,0,.8);transform-origin:var(--z,50%) 100%;animation:wysuw .32s var(--ease)}
+@keyframes wysuw{from{opacity:0;transform:translateY(8px) scale(.96)}}
+:is(.studio,.zamek) .wysuw.lista{grid-template-columns:1fr;gap:2px;min-width:200px;padding:6px}
+:is(.studio,.zamek) .ruch{flex:none;display:grid;justify-items:center;align-content:center;gap:6px;width:var(--ruch-szer,92px);padding:10px 6px 8px;border-radius:17px;border:1px solid transparent;background:rgba(255,255,255,.04);color:var(--muted);font-size:12.5px;cursor:pointer;transition:color .3s,border-color .3s,background-color .3s}
+:is(.studio,.zamek) .ruch:hover{background:rgba(255,255,255,.08);color:var(--ink)}
+:is(.studio,.zamek) .ruch.on{border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.1);color:var(--ink)}
+:is(.studio,.zamek) .ruch canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+:is(.studio,.zamek) .opcja{display:flex;align-items:center;gap:12px;width:100%;min-height:42px;padding:0 12px 0 14px;border:0;border-radius:16px;background:none;color:var(--muted);font-size:14.5px;text-align:left;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums;transition:color .25s,background-color .25s}
+:is(.studio,.zamek) .opcja:hover{background:rgba(255,255,255,.07);color:var(--ink)}
+:is(.studio,.zamek) .opcja.on{color:var(--ink)}
+:is(.studio,.zamek) .opcja small{margin-left:auto;padding-left:16px;color:var(--dim);font-size:13px}
+:is(.studio,.zamek) .opcja::after{content:"";flex:none;width:16px;height:16px;margin-left:auto;background:var(--check) center/14px no-repeat;opacity:0;transition:opacity .25s}
+:is(.studio,.zamek) .opcja:has(small)::after{margin-left:6px}
+:is(.studio,.zamek) .opcja.on::after{opacity:1}
+:is(.studio,.zamek) .opcja .ksztalt{flex:none;width:26px;display:grid;place-items:center}
+:is(.studio,.zamek) .opcja .ksztalt i{display:block;width:var(--w);height:var(--h);border:1.5px solid currentColor;border-radius:4px}
+:is(.studio,.zamek) .pobierz{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* przedmiot z gry: ikonka z arkusza przedmioty.png (32×32, 40 w rzędzie), --x/--y to jej miejsce */
+:is(.studio,.zamek) .przedmiot{--k:32px;flex:none;display:block;width:var(--k);height:var(--k);background:url(generator-modeli/przedmioty.png) calc(var(--x,0) * var(--k) * -1) calc(var(--y,0) * var(--k) * -1)/calc(var(--k) * 40) auto no-repeat;image-rendering:pixelated}
+:is(.studio,.zamek) .przedmiot.pusta{background:none;border:1px dashed var(--line-2);border-radius:8px}
+:is(.studio,.zamek) .rozwijka .przedmiot{--k:24px;margin:0 -2px 0 2px}
+:is(.studio,.zamek) .wysuw.szukajka{display:flex;flex-direction:column;width:min(340px,calc(100% - 16px));overflow:hidden}
+:is(.studio,.zamek) .szukajka input{flex:none;height:42px;margin-bottom:4px;padding:0 14px;border:1px solid rgba(255,255,255,.12);border-radius:14px;background:rgba(0,0,0,.25);color:var(--ink);font-size:15px;outline:none}
+:is(.studio,.zamek) .szukajka input:focus{border-color:var(--accent-2)}
+:is(.studio,.zamek) .szukajka input::placeholder{color:var(--dim)}
+:is(.studio,.zamek) .jako-wyniki{min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:none}
+:is(.studio,.zamek) .jako-wyniki .opcja{gap:10px;padding-left:8px;font-size:14px}
+:is(.studio,.zamek) .jako-klapy,:is(.studio,.zamek) .jako-pusto{margin:4px 10px 6px;color:var(--dim);font-size:13px;white-space:normal}
+:is(.studio,.zamek) .wybor{display:flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 18px;border-radius:999px;border:1px solid var(--line-2);background:var(--panel);color:var(--muted);font-size:13.5px}
+:is(.studio,.zamek) .wybor:focus-within{border-color:var(--accent-2)}
+:is(.studio,.zamek) .wybor input{height:100%;width:11em;border:0;background:none;color:var(--ink);font:inherit;font-weight:500;outline:none}
+/* kręcące się kółko na środku sceny, póki AI pracuje */
+:is(.studio,.zamek) .krecek{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;color:var(--muted);font-size:14px;text-align:center;padding:20px}
+:is(.studio,.zamek) .krecek i{width:46px;height:46px;border-radius:50%;border:3px solid rgba(255,255,255,.1);border-top-color:var(--accent-2);animation:krec .9s linear infinite}
+@keyframes krec{to{transform:rotate(1turn)}}
+/* biblioteka: Twoje i Przykłady jako przewijany pasek, „Wszystkie” rozwija go w siatkę */
+:is(.studio,.zamek) .biblioteka{display:grid;gap:6px;min-width:0}
+:is(.studio,.zamek) .bib-gl{display:flex;align-items:center;gap:2px}
+:is(.studio,.zamek) .bib-gl button{height:32px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--muted);font-size:13.5px;cursor:pointer;transition:color .3s,background-color .3s}
+:is(.studio,.zamek) .bib-gl button:hover{color:var(--ink)}
+:is(.studio,.zamek) .bib-gl button.on{background:rgba(255,255,255,.07);color:var(--ink)}
+:is(.studio,.zamek) .bib-gl button span{color:var(--dim);margin-left:4px}
+:is(.studio,.zamek) .bib-lista{display:flex;gap:8px;overflow-x:auto;overscroll-behavior:contain;padding:2px 2px 4px;scrollbar-width:none}
+:is(.studio,.zamek) .bib-lista .chip{flex:none;display:grid;place-items:center;width:var(--kafel,68px);aspect-ratio:var(--proporcje,1);padding:6px;border-radius:16px;background:var(--surface);transition:border-color .3s,background-color .3s}
+:is(.studio,.zamek) .bib-lista .chip:hover{transform:none;background:var(--surface-2)}
+:is(.studio,.zamek) .bib-lista .chip.on{border-color:var(--accent-2);background:rgba(139,108,255,.1);box-shadow:none}
+:is(.studio,.zamek) .bib-lista .chip img{max-width:100%;max-height:100%;image-rendering:pixelated}
+:is(.studio,.zamek) .bib-lista:empty::before{content:attr(data-pusto);display:flex;align-items:center;height:var(--kafel-wys,68px);padding:0 10px;color:var(--dim);font-size:13.5px}
+/* pole jak w czacie: spinacz, tekst i przycisk w jednej kapsule; nad nią dołączone obrazki i to, co zmieniasz */
+:is(.studio,.zamek) .czat{display:grid;gap:8px;min-width:0}
+:is(.studio,.zamek) .czat-pole{display:flex;align-items:center;gap:4px;min-height:58px;padding:6px 6px 6px 8px;border-radius:999px;border:1px solid var(--line-2);background:var(--surface);transition:border-color .3s}
+:is(.studio,.zamek) .czat-pole:focus-within,:is(.studio,.zamek) form.nad .czat-pole{border-color:var(--accent-2)}
+:is(.studio,.zamek) form.nad .czat-pole{border-style:dashed}
+:is(.studio,.zamek) .czat-pole input{flex:1;min-width:0;height:44px;padding:0 8px;border:0;background:none;color:var(--ink);font-size:16px;font-weight:500;outline:none}
+:is(.studio,.zamek) .czat-pole input::placeholder{color:var(--dim)}
+:is(.studio,.zamek) .spinacz,:is(.studio,.zamek) .wyslij{flex:none;display:grid;place-items:center;width:44px;height:44px;border:0;border-radius:50%;cursor:pointer;transition:color .3s,background-color .3s,opacity .3s}
+:is(.studio,.zamek) .spinacz{background:none;color:var(--muted)}
+:is(.studio,.zamek) .spinacz:hover{color:var(--ink);background:rgba(255,255,255,.06)}
+:is(.studio,.zamek) .spinacz:disabled{opacity:.35;cursor:default}
+:is(.studio,.zamek) .spinacz svg,:is(.studio,.zamek) .wyslij svg{width:20px;height:20px}
+:is(.studio,.zamek) .wyslij{position:relative;background:var(--ink);color:var(--bg);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+:is(.studio,.zamek) .wyslij:hover{background:#fff}
+:is(.studio,.zamek) .wyslij:disabled{opacity:.45;cursor:default}
+:is(.studio,.zamek) .wyslij[aria-busy=true]{opacity:1}
+:is(.studio,.zamek) .wyslij[aria-busy=true] svg{display:none}
+:is(.studio,.zamek) .wyslij[aria-busy=true]::after{content:"";width:18px;height:18px;border-radius:50%;border:2px solid rgba(7,7,10,.2);border-top-color:var(--bg);animation:krec .8s linear infinite}
+/* „Zmieniasz …” to plakietka w polu: krzyżyk kończy poprawki, następna wiadomość robi nową rzecz */
+:is(.studio,.zamek) .kontekst{flex:0 1 auto;display:flex;align-items:center;gap:6px;max-width:45%;height:34px;padding:0 4px 0 12px;border-radius:999px;background:rgba(139,108,255,.14);color:var(--accent-2);font-size:13.5px;white-space:nowrap}
+:is(.studio,.zamek) .kontekst b{overflow:hidden;text-overflow:ellipsis;color:var(--ink);font-weight:500}
+:is(.studio,.zamek) .kontekst button{flex:none;display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:50%;background:none;color:var(--muted);font-size:17px;line-height:1;cursor:pointer;transition:color .25s,background-color .25s}
+:is(.studio,.zamek) .kontekst button:hover{background:rgba(255,255,255,.1);color:var(--ink)}
+:is(.studio,.zamek) .czat-stan{margin:0;padding:0 14px;color:var(--muted);font-size:13px}
+:is(.studio,.zamek) .czat-stan:empty{display:none}
+:is(.studio,.zamek) .czat-stan.zle{color:#ff8f80}
+:is(.studio,.zamek) .wzory{display:flex;flex-wrap:wrap;gap:8px;padding:0 4px}
+:is(.studio,.zamek) .wzory .wzor{position:relative;width:56px;height:56px;padding:0;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);overflow:hidden;cursor:pointer}
+:is(.studio,.zamek) .wzory .wzor img{display:block;width:100%;height:100%;object-fit:cover;image-rendering:pixelated}
+:is(.studio,.zamek) .wzory .wzor::after{content:"×";position:absolute;top:1px;right:5px;color:#fff;font-size:15px;line-height:1.2;text-shadow:0 1px 3px #000}
+:is(.studio,.zamek) .wzory .wzor:hover{border-color:rgba(255,255,255,.4)}
+/* zamek: bez kodu narzędzie jest zamknięte, przykłady też (serwer ich nie poda) */
+.zamek{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:14px}
+.zamek-karta{width:min(440px,100%);display:grid;justify-items:center;gap:18px;padding:36px 30px 30px;border:1px solid var(--line);border-radius:28px;background:var(--surface);text-align:center}
+.zamek-ikona{display:grid;place-items:center;width:56px;height:56px;border-radius:50%;background:rgba(139,108,255,.14);color:var(--accent-2)}
+.zamek-ikona svg{width:26px;height:26px}
+.zamek-kod{display:grid;gap:10px;width:100%;margin-top:6px;padding-top:22px;border-top:1px solid var(--line)}
+.zamek-kod p{max-width:none;font-size:14px}
+.zamek h1{margin:0;font-size:clamp(26px,4vw,34px);line-height:1.1;font-weight:500;letter-spacing:-.02em}
+.zamek p{margin:0;max-width:34ch;color:var(--muted)}
+.zamek .czat-pole input{text-transform:uppercase;letter-spacing:.06em}
+.zamek .czat-pole input::placeholder{text-transform:none;letter-spacing:0}
+.zamek .btn{width:100%;text-decoration:none}
+@media (max-width:640px){
+  .studio{padding:10px;gap:10px}
+  :is(.studio,.zamek) .scena{border-radius:22px}
+  :is(.studio,.zamek) .pasek .opcje{flex:1 1 100%;margin:0}
+  :is(.studio,.zamek) .pasek .pobierz{flex:1 1 100%;flex-wrap:nowrap}
+  :is(.studio,.zamek) .pasek .pobierz>*{flex:1 1 0;padding:0 10px;justify-content:center}
+  :is(.studio,.zamek) .pasek .pobierz>.rozwijka{flex:0 0 auto;padding:0 12px 0 14px}
+  :is(.studio,.zamek) .pobierz .rozwijka .et{display:none} /* na telefonie sam wymiar, np. 144×144 */
+  .zamek-karta{padding:22px}
+}
+@media (prefers-reduced-motion:reduce){.krecek i,.wyslij[aria-busy=true]::after{animation-duration:3s}}

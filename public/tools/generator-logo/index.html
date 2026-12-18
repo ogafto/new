@@ -10,8 +10,8 @@
 body{overflow:hidden}
 .app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
 .scena{position:relative;order:1;min-height:0}
-.scena canvas{position:absolute;inset:0;width:100%;height:100%}
-.info{position:absolute;left:0;right:0;bottom:16px;text-align:center;color:var(--dim);font-size:13px;pointer-events:none}
+.scena canvas{position:absolute;inset:0 0 68px;width:100%;height:calc(100% - 68px)} /* pod spodem pasek z pobieraniem */
+.info{position:absolute;left:0;right:0;top:16px;text-align:center;color:var(--dim);font-size:13px;pointer-events:none}
 .panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
 .tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:14px -6px 0;padding:0 6px 4px}
 .strona{display:none}.strona.on{display:grid;gap:12px}
@@ -21,8 +21,6 @@ body{overflow:hidden}
 .pole{padding:0}
 .dwa{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .btn.maly{height:44px;font-size:14px}
-.eksport{display:grid;gap:8px;margin-top:12px}
-.eksport .btn{width:100%;height:52px;font-size:16px}
 .kol{position:relative;display:flex;align-items:center;justify-content:space-between;height:50px;border-bottom:1px solid var(--line);color:var(--ink);font-size:14px;cursor:pointer}
 .kol:last-child{border:0}
 .kol .k{position:relative;width:26px;height:26px;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px rgba(255,255,255,.18)}
@@ -108,11 +106,10 @@ body{overflow:hidden}
 @media (max-width:820px){
   body{overflow:auto}
   .app{display:block;height:auto;min-height:100vh}
-  .scena{position:sticky;top:0;z-index:2;height:40vh;border-bottom:1px solid var(--line)}
+  .scena{position:sticky;top:0;z-index:2;height:48vh;border-bottom:1px solid var(--line)}
+  .scena canvas{bottom:106px;height:calc(100% - 106px)} /* pasek z pobieraniem ma tu dwa rzędy */
   .panel{margin:12px 10px 16px;padding:12px;border-radius:24px}
   .tresc{overflow:visible}
-  .eksport{position:sticky;bottom:10px;z-index:1;padding:6px;margin:12px -6px 0;border-radius:30px;border:1px solid var(--line);background:rgba(7,7,10,.85);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-  .eksport .btn{height:48px}
 }
 /* na afto.works/narzedzia: bez tła ramki, panel i podgląd to dwa osobne kafelki */
 .w-ramce body{background:none}
@@ -125,7 +122,12 @@ body{overflow:hidden}
 </head>
 <body>
 <div class="app">
-  <section class="scena tlo-sceny" id="scena"><canvas id="podglad" aria-label="Podgląd logo"></canvas><div class="info" id="info"></div></section>
+  <section class="scena tlo-sceny" id="scena"><canvas id="podglad" aria-label="Podgląd logo"></canvas><div class="info" id="info"></div>
+    <div class="dol">
+      <label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="16" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label>
+      <div class="prawo"><button class="btn psd" id="psd">PSD</button><button class="btn glowny png" id="png">Pobierz PNG</button></div>
+    </div>
+  </section>
   <aside class="panel">
     <div class="zakladki">
       <button data-z="tekst" class="on">Napis</button><button data-z="kolory">Kolor</button><button data-z="efekty">Efekty</button>
@@ -229,10 +231,6 @@ body{overflow:hidden}
         </div>
         <button class="btn maly" id="reset">Przywróć domyślne</button>
       </div>
-    </div>
-    <div class="eksport">
-      <label class="rozm"><span>Rozmiar</span><input type="number" id="ew" min="16" max="8000" inputmode="numeric" aria-label="Szerokość pliku w pikselach"><span>×</span><b id="eh"></b><span>px</span></label>
-      <div class="dwa"><button class="btn glowny png" id="png">PNG</button><button class="btn psd" id="psd">PSD</button></div>
     </div>
   </aside>
 </div>

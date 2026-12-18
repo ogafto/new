@@ -1,258 +1,210 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="pl" class="z-ai">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel icon</title>
 <link rel="stylesheet" href="../afto.css">
 <style>
-/* układ generatora ikon; wspólne elementy (kolory, kapsuły, kafelki) są w ../afto.css */
-body{overflow:hidden}
-.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
-.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
-.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 4px;display:grid;align-content:start;gap:12px}
-.karta{padding:14px;display:grid;gap:12px}
-.karta-wz{display:grid;gap:12px}
-.pod{color:var(--muted);font-size:13px;margin:0 4px}
-.pod.zle{color:#ff8f80}
-.pod a{color:#a996ff}
-[hidden]{display:none!important}
-.siatka{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.siatka .chip{display:grid;place-items:center}
-.chip img,.wrzut img,#duzy{image-rendering:pixelated;image-rendering:crisp-edges}
-.siatka .chip img{width:64px;height:64px}
-/* wrzucona ikona: oryginał, odczyt w naszym stylu, usuń */
-.wrzut{display:grid;grid-template-columns:56px 14px 56px 1fr;align-items:center;gap:10px}
-.wrzut canvas,.wrzut img{width:56px;height:56px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);image-rendering:pixelated;object-fit:contain}
-.wrzut span{color:var(--dim)}
-.wrzut .btn{justify-self:end;height:40px;padding:0 16px;font-size:14px}
-/* podgląd i pobieranie po prawej */
-.scena{display:flex;flex-direction:column;gap:16px;min-height:0;padding:14px 14px 14px 0}
-.szach{flex:1;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:28px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
-#duzy{display:block;flex:none}
-.nazwa{color:var(--muted);font-size:14px}
-.wynik{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border-radius:28px}
-.wym{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;margin-right:auto;padding-left:6px}
-.wynik .btn{height:46px}
-/* telefon: podgląd przyklejony u góry, pod nim ustawienia, na końcu pobieranie */
-@media (max-width:820px){
-  body{overflow:auto}
-  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
-  .scena{display:contents}
-  .szach{order:-1;position:sticky;top:0;z-index:2;flex:none;height:34vh;min-height:200px;gap:12px;padding:16px;border-width:0 0 1px;border-radius:0}
-  .panel{order:1;margin:12px 10px;padding:12px;border-radius:24px}
-  .tresc{overflow:visible}
-  .wynik{order:2;margin:0 10px 16px;border-radius:24px}
-  .wynik .seg{flex:1 1 100%}
-  .wynik .btn{flex:1}
-  .wym{flex:1 1 100%;padding:0 6px}
-}
-/* na afto.works/narzedzia: bez tła ramki, panel, podgląd i pobieranie to osobne kafelki */
-.w-ramce body{background:none}
-.w-ramce .app{gap:16px}
-.w-ramce .panel{margin:0}
-.w-ramce .scena{padding:0}
-@media (max-width:820px){.w-ramce .szach{border-width:1px;border-radius:24px}.w-ramce .panel{margin:12px 0}.w-ramce .wynik{margin:0 0 16px}}
+/* tylko to, co inne niż w pozostałych generatorach z AI; scena, biblioteka i pole czatu są w ../afto.css */
+#bib{--kafel:64px}
 </style>
 <script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
 </head>
 <body>
-<div class="app">
-  <aside class="panel">
-    <div class="tresc">
-      <div class="tyt">Generuj z AI</div>
-      <form class="karta" id="kod" hidden>
-        <p class="pod">Generowanie z AI jest płatne. Kod dostępu kupisz na <a href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Discordzie</a>.</p>
-        <div class="pole"><input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu"></div>
-        <button class="btn glowny" id="aktywuj">Aktywuj kod</button>
-        <p class="pod" id="kod-stan" aria-live="polite"></p>
+<section class="zamek tlo-sceny" id="zamek" hidden>
+  <div class="zamek-karta">
+    <span class="zamek-ikona" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></span>
+    <h1>Pixel icon</h1>
+    <p>Żeby korzystać z tej zakładki, potrzebujesz kodu. Kupisz go na Discordzie.</p>
+    <a class="btn glowny" href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Kup kod na Discordzie</a>
+    <div class="zamek-kod">
+      <p>Masz już kod?</p>
+      <form class="czat-pole" id="kod">
+        <input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu">
+        <button class="wyslij" id="aktywuj" aria-label="Aktywuj kod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
-      <form class="karta" id="gen" hidden>
-        <div class="pole"><input type="text" id="opis" maxlength="80" placeholder="np. czaszka pirata, ognisty miecz" autocomplete="off" aria-label="Opis ikony"></div>
-        <button type="button" class="btn" id="wrzuc">Wrzuć ikonę do przerobienia</button>
-        <input type="file" id="plik" accept="image/png,image/webp,image/gif,image/jpeg" hidden>
-        <div class="karta-wz" id="wz" hidden>
-          <div class="wrzut"><canvas id="wz-org" aria-label="Wrzucona ikona"></canvas><span aria-hidden="true">→</span><img id="wz-nasz" alt="Odczytana ikona"><button type="button" class="btn" id="wz-usun">Usuń</button></div>
-          <div class="seg" data-k="zmiana" role="group" aria-label="Jak mocno zmienić"><button type="button" data-v="lekko">Lekko</button><button type="button" data-v="srednio">Średnio</button><button type="button" data-v="mocno">Mocno</button></div>
-          <p class="pod">Zapisujemy kształt ikony (bez pliku), żeby ulepszać generator. Wrzucaj tylko ikony, które możesz przerabiać.</p>
-        </div>
-        <button class="btn glowny" id="generuj">Generuj</button>
-        <p class="pod" id="stan" aria-live="polite">Opisz ikonę, a AI ją narysuje.</p>
-      </form>
-      <div class="tyt" id="t-moje" hidden>Wygenerowane</div>
-      <div class="siatka" id="moje" hidden></div>
-      <div class="tyt">Gotowe ikony</div>
-      <div class="siatka" id="gotowe"></div>
+      <p class="czat-stan" id="kod-stan" aria-live="polite"></p>
     </div>
-  </aside>
-  <main class="scena">
-    <div class="szach tlo-sceny">
+  </div>
+</section>
+
+<div class="studio" id="studio" hidden>
+  <main class="scena tlo-sceny">
+    <div class="scena-gora"><span class="nazwa" id="nazwa"></span><span class="konto" id="konto"></span></div>
+    <div class="podglad" id="podglad">
       <canvas id="duzy" aria-label="Podgląd ikony"></canvas>
-      <span class="nazwa" id="nazwa"></span>
+      <div class="krecek" id="krecek" hidden><i></i><span id="krecek-t"></span></div>
     </div>
-    <section class="karta wynik" id="wynik" hidden>
-      <div class="seg" data-k="skala"><button data-v="1">×1</button><button data-v="2">×2</button><button data-v="4">×4</button><button data-v="8">×8</button><button data-v="16">×16</button><button data-v="32">×32</button></div>
-      <span class="wym" id="wym"></span>
-      <button class="btn glowny" id="png">Pobierz PNG</button>
-      <button class="btn" id="kopiuj">Kopiuj obrazek</button>
-    </section>
+    <div id="ruchy-pasek" role="group" aria-label="Animacja" hidden></div>
+    <div id="rozmiary-pasek" role="group" aria-label="Rozmiar pliku" hidden></div>
+    <div class="pasek">
+      <div class="opcje"><button type="button" class="rozwijka" id="ruch-btn" aria-expanded="false" aria-controls="ruchy-pasek">Animacja <b></b></button></div>
+      <div class="pobierz" id="pobierz">
+        <button type="button" class="rozwijka" id="rozmiar-btn" aria-expanded="false" aria-controls="rozmiary-pasek"><span class="et">Rozmiar</span> <b></b></button>
+        <button type="button" class="btn" id="gif">Pobierz GIF</button>
+        <button type="button" class="btn glowny" id="png">Pobierz PNG</button>
+      </div>
+    </div>
   </main>
+
+  <form class="czat" id="czat">
+    <div class="wzory" id="sc" hidden></div>
+    <div class="czat-pole">
+      <span class="kontekst" id="kontekst" hidden>Zmieniasz <b></b><button type="button" id="nowa" title="Nowa ikona" aria-label="Nowa ikona">×</button></span>
+      <input type="text" id="opis" maxlength="120" placeholder="Opisz ikonę i jej ruch, np. gwiazdka, która mruga" autocomplete="off" aria-label="Opis ikony">
+      <button class="wyslij" id="wyslij" aria-label="Generuj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+    <p class="czat-stan" id="stan" aria-live="polite"></p>
+  </form>
+
+  <section class="biblioteka" id="bib" aria-label="Ikony">
+    <div class="bib-gl"><button type="button" data-b="moje">Wygenerowane<span id="ile"></span></button><button type="button" data-b="gotowe">Gotowe</button></div>
+    <div class="bib-lista" id="moje" data-pusto="Tu pojawią się ikony, które wygenerujesz"></div>
+    <div class="bib-lista" id="gotowe" hidden></div>
+  </section>
+
 </div>
+<script src="../wzory.js"></script>
+<script src="../studio.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const KLUCZ = 'afto-pixel-icon-2', STARY = 'afto-pixel-icon';
 const odczyt = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
-let GOTOWE = [];
-let wzor = null; // mapa wrzuconej ikony
-// ikona to { nazwa, obraz }: gotowy obrazek 16×16 narysowany na serwerze
-const S = Object.assign({ skala: '8', zmiana: 'srednio', ikona: null, moje: [] }, odczyt(KLUCZ));
+let GOTOWE = [], nowa = false; // nowa: „Nowa ikona” kliknięte, następna wiadomość nie zmienia wybranej
+// ikona to { id, nazwa, obraz, styl, wlasna? }: gotowy obrazek narysowany na serwerze, bok 12, 16 albo 24 px zależnie od stylu; starsze nie mają id
+const S = Object.assign({ skala: '8', ruch: 'brak', ikona: null, moje: [] }, odczyt(KLUCZ));
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
 
 const upscale = (src, k) => { const c = document.createElement('canvas'); c.width = src.width * k; c.height = src.height * k; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(src, 0, 0, c.width, c.height); return c; };
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
 const laduje = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', on); }; // trzy kropki w przycisku, styl w ../afto.css
-const nazwaPliku = () => ((S.ikona?.nazwa || 'ikona').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ikona') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
-const obraz = async () => { const o = new Image(); o.src = S.ikona.obraz; await o.decode(); return o; }; // 16×16, prawdziwy rozmiar ikony
-
+const plik = rozsz => ((S.ikona?.nazwa || 'ikona').toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'ikona') + (S.skala === '1' ? '' : '-x' + S.skala) + rozsz;
+const obraz = async () => { const o = new Image(); o.src = S.ikona.obraz; await o.decode(); return o; }; // prawdziwy rozmiar ikony
+const swoja = () => !!S.ikona?.id && S.moje.some(ik => ik.id === S.ikona.id); // pobiera i zmienia się tylko to, co wygenerowane
+// animację rysuje serwer: kwadratowe klatki jedna pod drugą, 100 ms każda (tyle samo co w GIF-ie)
+const rusza = () => S.ruch !== 'brak' && !!S.ikona?.id && (S.ruch !== 'wlasna' || !!S.ikona.wlasna);
+const PASKI = new Map();
+const pasek = (ik, ruch) => {
+  const v = ruch === 'wlasna' ? '&v=' + ik.wlasna : '', k = ik.id + '|' + ruch + v; // nowa animacja z opisu to nowy adres, stara może leżeć w cache
+  if (!PASKI.has(k)) { const o = new Image(); o.src = `/api/ikona?i=${ik.id}&ruch=${ruch}${v}`; PASKI.set(k, o.decode().then(() => o, er => { PASKI.delete(k); throw er; })); }
+  return PASKI.get(k);
+};
+let widok = null, klatka = 0;
 async function rysuj() {
-  const d = $('#duzy'), sz = $('.szach'), ik = S.ikona;
+  const ik = S.ikona, ruch = rusza() && S.ruch;
   if (!ik) return;
-  const o = await obraz(); if (ik !== S.ikona) return; // w międzyczasie wybrano inną
-  const k = Math.max(1, Math.floor(Math.min(sz.clientWidth - 56, sz.clientHeight - 90) / 16));
-  d.width = d.height = 16 * k; const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, d.width, d.height);
-  $('#nazwa').textContent = S.ikona.nazwa;
-  $('#wym').textContent = `${16 * S.skala} × ${16 * S.skala} px`;
+  const o = ruch ? await pasek(ik, ruch).catch(() => obraz()) : await obraz();
+  if (ik !== S.ikona || ruch !== (rusza() && S.ruch)) return; // w międzyczasie wybrano inną
+  widok = o; maluj(); wymiary(); $('#nazwa').textContent = ik.nazwa;
 }
+function maluj() {
+  if (!widok) return;
+  const d = $('#duzy'), pg = $('#podglad'), bok = widok.width, k = Math.max(1, Math.floor(Math.min(pg.clientWidth - 48, pg.clientHeight - 48) / bok));
+  d.width = d.height = bok * k; const x = d.getContext('2d'); x.imageSmoothingEnabled = false;
+  x.drawImage(widok, 0, (klatka % (widok.height / bok)) * bok, bok, bok, 0, 0, d.width, d.height);
+}
+setInterval(() => { if (widok && widok.height > widok.width) { klatka++; maluj(); } }, 100);
+
 function kafle(el, lista, zrodlo) {
   el.replaceChildren(...lista.map((ik, i) => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = zrodlo; b.dataset.i = i;
-    b.setAttribute('aria-label', ik.nazwa); b.title = ik.nazwa; b.append(Object.assign(new Image(), { src: ik.obraz, alt: '', draggable: false })); return b;
+    b.setAttribute('aria-label', ik.nazwa); b.title = ik.nazwa; const o = Object.assign(new Image(), { src: ik.obraz, alt: '', draggable: false });
+    o.onload = () => { o.style.width = o.style.height = Math.floor(52 / o.naturalWidth) * o.naturalWidth + 'px'; }; // pełna krotność, inaczej piksele wychodzą nierówne
+    b.append(o); return b;
   }));
 }
 function ui() {
   kafle($('#moje'), S.moje, 'moje'); kafle($('#gotowe'), GOTOWE, 'gotowe');
-  $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
-  const wyb = S.ikona?.obraz;
-  $('#wynik').hidden = !S.moje.some(ik => ik.obraz === wyb); // gotowe ikony są tylko na pokaz, pobiera się to, co wygenerowane
-  document.querySelectorAll('.siatka .chip').forEach(b => { const ik = (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i]; b.classList.toggle('on', ik.obraz === wyb); });
-  document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#ile').textContent = S.moje.length || '';
+  $('#pobierz').hidden = !swoja(); $('#gif').hidden = !rusza();
+  const ik = S.ikona; // każda animacja na tej samej ikonie; „Z opisu” tylko wtedy, gdy AI ją zrobiło
+  wr.ustaw(ik?.id ? RUCHY.filter(([v]) => v !== 'wlasna' || ik.wlasna).map(([v, nazwa]) => ({ v, nazwa, src: v === 'brak' ? ik.obraz : `/api/ikona?i=${ik.id}&ruch=${v}${v === 'wlasna' ? '&v=' + ik.wlasna : ''}` })) : null, S.ruch);
+  wymiary();
+  st.kontekst(swoja() && !nowa ? S.ikona.nazwa : null, 'Co zmienić albo jak ma się ruszać?');
+  document.querySelectorAll('.bib-lista .chip').forEach(b => { const ik = (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i], on = ik.obraz === S.ikona?.obraz; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 function zmien(p) { Object.assign(S, p); zapisz(); rysuj(); ui(); }
-const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
+// rozmiar pliku w pikselach: bok ikony (12, 16 albo 24) razy skala
+const SKALE = ['1', '2', '4', '8', '16', '32'], wrr = wyborListy('#rozmiar-btn', { wybierz: v => zmien({ skala: v }) });
+const wymiary = () => wrr.ustaw(widok ? SKALE.map(v => ({ v, nazwa: `${widok.width * v}×${widok.width * v}` })) : [], S.skala);
+const RUCHY = [['brak', 'Bez ruchu'], ['wlasna', 'Z opisu'], ['unoszenie', 'Unosi'], ['bujanie', 'Buja'], ['podskok', 'Skacze'], ['obrot', 'Obrót'], ['puls', 'Puls'], ['fala', 'Fala'], ['drzenie', 'Drży'], ['blysk', 'Błysk'], ['tecza', 'Tęcza']];
+const wr = wyborRuchu({ wybierz: v => zmien({ ruch: v }), klatek: o => Math.round(o.naturalHeight / o.naturalWidth), bok: 56 });
+function wybierz(ik, reszta = {}) {
+  if (ik.obraz !== S.ikona?.obraz) nowa = false;
+  klatka = 0; zmien({ ikona: ik, ...(S.ruch === 'wlasna' && !ik.wlasna && { ruch: 'brak' }), ...reszta });
+}
 
-// serwer sprawdza i rysuje to, co wymyśli AI; nieudaną mapę odsyłamy z listą błędów, najwyżej 3 próby
-async function generuj(opis) {
-  let poprawka = null; const przerob = wzor && { wzor, zmiana: S.zmiana };
+// Jedno pole jak w czacie: bez wybranej własnej ikony rysuje nową, z wybraną ją poprawia. Ruch z opisu AI robi od razu, w tej samej ikonie.
+// Serwer sprawdza to, co narysuje AI; nieudaną mapę odsyłamy z listą błędów, najwyżej 3 próby.
+async function generuj(opis, popraw) {
+  let poprawka = null;
   for (let proba = 1; proba <= 3; proba++) {
-    stan(proba === 1 ? 'AI rysuje, to potrwa kilkanaście sekund…' : `Poprawiam kształt, próba ${proba} z 3…`);
-    const r = await fetch('/api/ikona', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, poprawka, ...przerob }) });
+    if (proba > 1) st.zajety(`Poprawiam kształt, próba ${proba} z 3…`);
+    const r = await fetch('/api/ikona', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, popraw, poprawka, obrazki: screeny.dane(), byly: S.moje.slice(0, 4).map(ik => ({ nazwa: ik.nazwa, styl: ik.styl })) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
-    if (!j.bledy.length) return { nazwa: j.nazwa || opis || 'ikona', obraz: j.obraz };
-    poprawka = { mapa: j.mapa, bledy: j.bledy };
+    if (!j.bledy.length) return { id: j.id, nazwa: j.nazwa || opis || 'ikona', obraz: j.obraz, styl: j.styl, ...(j.klatek && { wlasna: Date.now() }), ruchBlad: j.ruchBlad };
+    poprawka = { mapa: j.mapa, bledy: j.bledy, styl: j.styl, kolory: j.kolory };
   }
   throw new Error('AI nie trafiło w zasady stylu, zmień trochę opis');
 }
-
-$('#gen').addEventListener('submit', async e => {
-  e.preventDefault();
-  const opis = $('#opis').value.trim(), b = $('#generuj');
-  if (opis.length < 2 && !wzor) return stan('Opisz ikonę, np. „czaszka pirata”.', true);
-  laduje(b, true);
+$('#czat').addEventListener('submit', async e => {
+  e.preventDefault(); if (st.trwa) return;
+  const opis = $('#opis').value.trim(), popraw = swoja() && !nowa ? S.ikona.id : undefined;
+  if (opis.length < 2 && (popraw || !screeny.dane().length)) return st.stan(popraw ? 'Napisz, co zmienić albo jak ma się ruszać.' : 'Opisz ikonę, np. „czaszka pirata”, albo wklej screena.', true);
+  st.zajety(popraw ? 'AI poprawia ikonę' : 'AI rysuje ikonę');
   try {
-    const ik = await generuj(opis);
-    zmien({ ikona: ik, moje: [ik, ...S.moje].slice(0, 16) });
-    laduje(b, false); await dostep(null, 'Gotowe! ');
+    const { ruchBlad, ...ik } = await generuj(opis, popraw);
+    $('#opis').value = ''; screeny.wyczysc(); // jak w czacie: wysłane znika z pola
+    wybierz(ik, { moje: [ik, ...S.moje].slice(0, 24), ...(ik.wlasna && { ruch: 'wlasna' }) }); st.zakladka('moje');
+    if (ruchBlad) st.stan('Ikona jest, ale ruch się nie udał. Napisz jeszcze raz, jak ma się ruszać.', true);
+    st.dostep();
   } catch (er) {
-    laduje(b, false); stan(er.message, true);
-    if (er.kod) dostep(null, '', er.message);
-  }
+    st.stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : er.message, true);
+    if (er.kod) st.dostep(null, er.message);
+  } finally { st.zajety(false); }
 });
+// zdjęcia i screeny, na których AI ma się wzorować; idą z najbliższą wiadomością, nigdzie ich nie zapisujemy
+const screeny = wzory({ tekst: $('#opis'), lista: $('#sc') });
+const st = studio({ kod: '/api/ikona/kod', czego: 'ikon', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
 
-// wrzucona ikona: serwer odczytuje z niej kształt i materiały, samego pliku nie zapisuje
-const OPIS = $('#opis').placeholder;
-function ustawWzor(m, obrazek) {
-  wzor = m; $('#wz').hidden = !m; $('#wrzuc').hidden = !!m; $('#plik').value = '';
-  $('#opis').placeholder = m ? 'Co zmienić? np. na niebiesko' : OPIS;
-  if (m) $('#wz-nasz').src = obrazek;
-}
-async function wrzuc(plik) {
-  try {
-    const o = await createImageBitmap(plik), org = $('#wz-org');
-    if (Math.max(o.width, o.height) > 2048) return stan('Za duży obrazek, najwyżej 2048 × 2048 px.', true);
-    if (plik.size > 4e6) return stan('Za duży plik, najwyżej 4 MB.', true);
-    stan('Odczytuję ikonę…');
-    const r = await fetch('/api/ikona/wczytaj', { method: 'POST', body: plik }), j = await r.json().catch(() => ({}));
-    if (!r.ok) return stan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
-    org.width = o.width; org.height = o.height; org.getContext('2d').drawImage(o, 0, 0);
-    ustawWzor(j.mapa, j.obraz);
-    stan('Wybierz, jak mocno zmienić ikonę, i kliknij Generuj.');
-  } catch (er) { stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : 'Nie udało się otworzyć tego pliku. Wrzuć PNG, WebP, GIF albo JPG.', true); }
-}
-$('#plik').addEventListener('change', e => { if (!e.target.files[0]) return; const b = $('#wrzuc'); laduje(b, true); wrzuc(e.target.files[0]).finally(() => laduje(b, false)); });
-
-// Płatny dostęp: kod z Discorda (serwer pamięta go w ciasteczku), limit ikon i 15 s przerwy między nimi
-let odlicz = 0;
-function odliczaj(ms) {
-  const b = $('#generuj'), koniec = Date.now() + ms; clearInterval(odlicz);
-  const tik = () => { const s = Math.ceil((koniec - Date.now()) / 1000); b.disabled = s > 0; b.textContent = s > 0 ? `Generuj (${s} s)` : 'Generuj'; if (s <= 0) clearInterval(odlicz); };
-  tik(); odlicz = setInterval(tik, 250);
-}
-const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
-async function dostep(d, przed = '', blad = '') {
-  d = d || await fetch('/api/ikona/kod').then(r => r.json()).catch(() => ({ dostep: false }));
-  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep; stare();
-  if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
-  if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
-  stan(`${przed}Zostało ${d.left} ikon, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
-  if (d.wait) odliczaj(d.wait);
-}
 // ikony wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane mapy na obrazki (do usunięcia po 31 stycznia 2027)
-let wymiana = false;
 async function stare() {
-  const moje = odczyt(STARY).moje; if (wymiana || !moje?.length) return;
-  wymiana = true;
+  const moje = odczyt(STARY).moje; if (!moje?.length) return;
   try {
     const r = await fetch('/api/ikona', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ikony: moje }) });
-    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ikony].slice(0, 16); zapisz(); localStorage.removeItem(STARY); ui(); }
+    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ikony].slice(0, 24); zapisz(); localStorage.removeItem(STARY); ui(); }
   } catch (er) {}
-  wymiana = false;
 }
-$('#kod').addEventListener('submit', async e => {
-  e.preventDefault();
-  const b = $('#aktywuj'); laduje(b, true); kodStan('');
-  try {
-    const r = await fetch('/api/ikona/kod', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
-    else dostep(j, 'Kod aktywny! ');
-  } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
-  laduje(b, false);
-});
-dostep();
+// przykłady serwer podaje tylko z kodem, więc wczytujemy je dopiero po wejściu
+async function wczytaj() {
+  GOTOWE = await fetch('/api/ikona').then(r => (r.ok ? r.json() : [])).catch(() => []);
+  if (S.ikona && !S.ikona.id) S.ikona = GOTOWE.find(ik => ik.obraz === S.ikona.obraz) || S.ikona; // gotowa ikona zapamiętana przed animacjami nie miała id
+  if (!S.ikona) S.ikona = S.moje[0] || GOTOWE[0] || null;
+  st.zakladka(S.moje.length ? 'moje' : 'gotowe'); rysuj(); ui(); stare();
+}
+st.dostep();
+
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
-  if (b.dataset.z) zmien({ ikona: (b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i] });
-  else if (b.dataset.v) zmien({ [b.parentNode.dataset.k]: b.dataset.v });
-  else if (b.id === 'wrzuc') $('#plik').click();
-  else if (b.id === 'wz-usun') { ustawWzor(null); dostep(); }
+  if (b.dataset.z) wybierz((b.dataset.z === 'moje' ? S.moje : GOTOWE)[b.dataset.i]);
   else if (b.id === 'png' && S.ikona) {
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(await doBloba(upscale(await obraz(), +S.skala))); a.download = nazwaPliku(); a.click();
+    a.href = URL.createObjectURL(await doBloba(upscale(await obraz(), +S.skala))); a.download = plik('.png'); a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
-  } else if (b.id === 'kopiuj' && S.ikona) {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': obraz().then(o => doBloba(upscale(o, +S.skala))) })]); mig(b, 'Skopiowano'); }
-    catch (er) { mig(b, 'Nie udało się'); }
+  } else if (b.id === 'gif' && rusza()) { // animowany GIF prosto z serwera
+    laduje(b, true);
+    try {
+      const r = await fetch(`/api/ikona?i=${S.ikona.id}&ruch=${S.ruch}${S.ruch === 'wlasna' ? '&v=' + S.ikona.wlasna : ''}&jako=gif&skala=${S.skala}`); if (!r.ok) throw new Error();
+      const a = document.createElement('a'); a.href = URL.createObjectURL(await r.blob()); a.download = plik('.gif'); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    } catch (er) { mig(b, 'Nie udało się'); } finally { laduje(b, false); }
   }
 });
-
-fetch('/api/ikona').then(r => r.json()).then(g => {
-  GOTOWE = g; if (!S.ikona) S.ikona = GOTOWE[0];
-  rysuj(); ui();
-}).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ikon, odśwież stronę'; });
-$('#duzy').addEventListener('contextmenu', e => { if ($('#wynik').hidden) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
-new ResizeObserver(rysuj).observe($('.szach'));
+$('#duzy').addEventListener('contextmenu', e => { if (!swoja()) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
+new ResizeObserver(maluj).observe($('#podglad'));
 </script>
 </body>
 </html>

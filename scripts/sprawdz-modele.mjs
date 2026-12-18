@@ -5,17 +5,16 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { bbmodel } from "../src/lib/bbmodel.ts";
+import { bbmodel, bbmodelRuchomy } from "../src/lib/bbmodel.ts";
 import { plikiPluginow } from "../src/lib/pluginy.ts";
 import { zip } from "../src/lib/zip.ts";
 
 const PixelModel = createRequire(import.meta.url)("../src/lib/pixel/model.js");
-const gotowe = JSON.parse(fs.readFileSync(new URL("../src/lib/pixel/modele.json", import.meta.url)));
+const gotowe = ["modele", "skrzynki"].flatMap((n) => JSON.parse(fs.readFileSync(new URL(`../src/lib/pixel/${n}.json`, import.meta.url))));
 for (const p of process.argv.slice(2)) gotowe.push(JSON.parse(fs.readFileSync(p)));
 
 // wszystko, czego wymaga gra: zakres, kąty, tekstura, ustawienia trzymania
-function wGrze(spec, nazwa) {
-  const m = PixelModel.zbuduj(spec);
+function wGrze(spec, nazwa, m = PixelModel.zbuduj(spec)) {
   assert.ok(m.elements.length, `${nazwa}: pusty model`);
   for (const e of m.elements) {
     assert.ok([...e.from, ...e.to].every((v) => Number.isFinite(v) && v >= -16 && v <= 32), `${nazwa}: poza zakresem gry`);
@@ -44,7 +43,69 @@ for (const g of gotowe) {
   assert.equal(s.plyty.length, g.plyty.length, `${g.nazwa}: gubi płytę`);
   assert.equal(s.typ, g.typ);
   assert.deepEqual(Object.keys(s.mat), Object.keys(g.mat), `${g.nazwa}: gubi materiał`);
+  for (const [n, q] of Object.entries(g.mat)) assert.equal(s.mat[n].ruch, q.ruch, `${g.nazwa}: gubi ruch`);
+
+  // animacja rusza tylko kolorami: bryła zostaje ta sama, a kolejne klatki różnią się od siebie
+  const ksztalt = (q) => q.elements.map((e) => [e.from, e.to, Object.keys(e.faces)]);
+  for (const ruch of PixelModel.ruszaSie(s) ? ["projekt", "blysk"] : ["blysk"]) {
+    const a = wGrze(s, `${g.nazwa}, ${ruch}`, PixelModel.zbuduj(s, ruch)), kl = a.S * a.S * 4;
+    assert.deepEqual(ksztalt(a), ksztalt(m));
+    assert.ok(a.klatek === 16 && a.px.length === kl * 16, `${g.nazwa}: zła liczba klatek`);
+    const klatki = Array.from({ length: 16 }, (_, i) => Buffer.from(a.px.slice(i * kl, (i + 1) * kl)));
+    assert.ok(klatki.some((k) => !k.equals(klatki[0])), `${g.nazwa}, ${ruch}: nic się nie rusza`);
+    for (const k of klatki) for (let i = 3; i < kl; i += 4) assert.equal(k[i], klatki[0][i], `${g.nazwa}, ${ruch}: klatka ma inny układ`);
+  }
+  if (s.typ === "skrzynka") {
+    const otwarta = PixelModel.otworz(m, s);
+    assert.ok(m.elements.some((e) => e.wieko) && m.elements.some((e) => !e.wieko), `${g.nazwa}: brak wieka albo dołu`);
+    wGrze(s, `${g.nazwa}, otwarta`, otwarta);
+    assert.deepEqual(otwarta.elements.filter((e) => !e.wieko), m.elements.filter((e) => !e.wieko), `${g.nazwa}: otwieranie rusza dołem`);
+    const wys = (q) => Math.max(...q.filter((e) => e.wieko).map((e) => e.to[1] - (e.rotation?.angle === -45 ? (e.to[2] - e.rotation.origin[2]) * -Math.SQRT1_2 : 0)));
+    assert.ok(wys(otwarta.elements) > wys(m.elements), `${g.nazwa}: wieko nie idzie do góry`);
+    for (const q of [m, otwarta]) { // pół obrotu dwa razy to ten sam model
+      const raz = PixelModel.odwroc(q.elements);
+      wGrze(s, `${g.nazwa}, do pluginu`, { ...q, elements: raz });
+      assert.deepEqual(PixelModel.odwroc(raz), q.elements);
+    }
+    const r = JSON.parse(bbmodelRuchomy(s.nazwa, "x", PixelModel.odwroc(m.elements), [s.zawias[0], 16 - s.zawias[1]], s.anim?.czesci.filter((c) => c.c === "wieko") ?? [], s.anim?.czas ?? 0, Buffer.from("png"), m.S));
+    assert.deepEqual(r.outliner.map((k) => k.name), ["model", "wieko"]);
+    assert.deepEqual(r.outliner.flatMap((k) => k.children).sort(), r.elements.map((e) => e.uuid).sort());
+    assert.equal(r.outliner[1].children.length, m.elements.filter((e) => e.wieko).length);
+    for (const a of r.animations) assert.deepEqual(Object.keys(a.animators), [r.outliner[1].uuid]);
+    assert.deepEqual(r.animations.map((a) => a.name), ["idle", "open", "close"]);
+  }
+  // ruch części: każda klatka to ten sam model z poruszonymi częściami, który gra wczyta; co najmniej jedna klatka różni się od spoczynku
+  const a = PixelModel.animuj(m, s);
+  assert.equal(!!a, !!s.anim, `${g.nazwa}: ruch części ${s.anim ? "nie działa" : "bez projektu"}`);
+  if (a) {
+    assert.ok([5, 10, 12, 15, 20, 24, 25, 30, 40].includes(a.klatki.length) && a.fps === 10, `${g.nazwa}: zła liczba klatek ruchu`);
+    for (const [i, k] of a.klatki.entries()) {
+      assert.equal(k.length, m.elements.length);
+      wGrze(s, `${g.nazwa}, klatka ${i}`, { ...m, elements: k.filter(Boolean) });
+    }
+    assert.ok(a.klatki.some((k) => JSON.stringify(k) !== JSON.stringify(m.elements)), `${g.nazwa}: części stoją w miejscu`);
+    // ModelEngine: kość na część, idle z ruchu, kostki rozdane bez powtórek
+    const czesci = s.anim.czesci, r = JSON.parse(bbmodelRuchomy(s.nazwa, "x", PixelModel.odwroc(m.elements), s.zawias ? [s.zawias[0], 16 - s.zawias[1]] : null, czesci, s.anim.czas, Buffer.from("png"), m.S));
+    assert.deepEqual(r.outliner.flatMap((k) => k.children).sort(), r.elements.map((e) => e.uuid).sort());
+    const idle = r.animations.find((q) => q.name === "idle");
+    assert.equal(idle.length, s.anim.czas);
+    assert.equal(Object.keys(idle.animators).length, czesci.length);
+    for (const [u, w] of Object.entries(idle.animators)) {
+      assert.ok(r.outliner.some((k) => k.uuid === u && k.children.length), `${g.nazwa}: kość ruchu bez kostek`);
+      assert.ok(w.keyframes.every((k) => k.time >= 0 && k.time <= s.anim.czas && Object.values(k.data_points[0]).every((v) => Number.isFinite(+v))), `${g.nazwa}: zła klatka ModelEngine`);
+    }
+  }
 }
+
+// ruch części z odpowiedzi AI: przycięty do zakresów, bez części bez nazwy i bez części z jedną klatką
+const ruch = PixelModel.popraw({ typ: "obiekt", klocki: [{ c: [8, 8, 8], s: [2, 2, 2], czesc: "glowa" }, { c: [8, 2, 8], s: [4, 2, 4], czesc: "zle imię!" }], anim: { czas: 99, czesci: [{ c: "glowa", os: "q", punkt: [1e9, 8, 8], klatki: [[2, 999, [99, 0, 0]], [0, -30], "x"] }, { c: 5, klatki: [[0, 0], [1, 1]] }, { c: "sama", klatki: [[0, 10]] }] } });
+assert.deepEqual(ruch.anim, { czas: 4, czesci: [{ c: "glowa", os: "y", punkt: [32, 8, 8], klatki: [[0, -30, [0, 0, 0]], [1, 90, [16, 0, 0]]] }] });
+assert.deepEqual(ruch.klocki.map((k) => k.czesc), ["glowa", undefined]);
+assert.equal(PixelModel.popraw({ anim: { czesci: [] } }).anim, undefined);
+const ruchModel = PixelModel.zbuduj(ruch), klatkiRuchu = PixelModel.animuj(ruchModel, ruch);
+assert.equal(klatkiRuchu.klatki.length, 40);
+for (const k of klatkiRuchu.klatki) for (const e of k.filter(Boolean)) if (e.rotation) assert.ok([-45, -22.5, 0, 22.5, 45].includes(e.rotation.angle), `zły kąt ruchu ${e.rotation.angle}`);
+assert.equal(PixelModel.animuj(ruchModel, { ...ruch, anim: { czas: 1, czesci: [{ ...ruch.anim.czesci[0], c: "nie_ma" }] } }), null);
 
 // śmieci zamiast projektu mogą dać błąd „pusty model”, ale nic innego, bo projekt pisze AI
 const smieci = [null, undefined, {}, [], "x", { mat: "x", plyty: 3, klocki: {} }];
@@ -88,13 +149,18 @@ assert.ok(execFileSync("unzip", ["-p", z, "assets/a/b.png"]).equals(losowe));
 fs.rmSync(kat, { recursive: true });
 
 // pliki do pluginów: każdy config wskazuje model, a model teksturę, która naprawdę jest w zipie tego pluginu
-for (const jako of ["diamond_sword", "bow"]) {
-  const p = plikiPluginow("afto_x_1a2b", 'Miecz "Żar": #1', jako, { gui_light: "front", elements: [], display: {} }, losowe);
+for (const jako of ["diamond_sword", "bow", "waxed_copper_trapdoor"]) {
+  const bryla = { gui_light: "front", elements: [], display: {} }, skrzynka = jako.endsWith("trapdoor"), material = skrzynka ? "PAPER" : jako.toUpperCase();
+  const p = plikiPluginow("afto_x_1a2b", 'Miecz "Żar": #1', jako, bryla, skrzynka ? { ".png": losowe, ".png.mcmeta": "{}" } : { ".png": losowe }, skrzynka ? bryla : undefined, jako === "bow");
+  assert.equal(p["CZYTAJ.txt"]?.includes("ModelEngine") ?? Object.entries(p).some(([n, t]) => n.endsWith(".txt") && String(t).includes("ModelEngine")), skrzynka || jako === "bow", "opis ModelEngine tylko przy ruchu");
+  assert.equal(Object.keys(p).filter((n) => n.endsWith(".png.mcmeta")).length, skrzynka ? 3 : 0); // opis animacji leży przy każdej teksturze
+  assert.equal(Object.values(p).some((t) => String(t).includes("undefined")), false);
   const sciezka = { ItemsAdder: (r, w) => `ItemsAdder/contents/afto_x_1a2b/resourcepack/assets/afto_x_1a2b/${r}/${w.replace("afto_x_1a2b:", "")}`, Oraxen: (r, w) => `Oraxen/pack/${r}/${w}`, Nexo: (r, w) => `Nexo/pack/external_packs/afto_x_1a2b/assets/${w.replace(":", `/${r}/`)}` };
   for (const [plugin, gdzie] of Object.entries(sciezka)) {
     const yml = Object.entries(p).filter(([n]) => n.startsWith(`${plugin}/`) && n.endsWith(".yml")).map(([, t]) => t);
     assert.equal(yml.length, 1);
-    assert.ok(yml[0].includes(`material: ${jako.toUpperCase()}\n`) && yml[0].includes('"Miecz \\"Żar\\": #1"'), plugin);
+    assert.ok(yml[0].includes(`material: ${material}\n`) && yml[0].includes('"Miecz \\"Żar\\": #1"'), plugin);
+    assert.equal(/furniture:/.test(yml[0]), skrzynka, `${plugin}: skrzynka ma być meblem, broń nie`);
     for (const [, w] of yml[0].matchAll(/\smodel(?:_path)?: (\S+)/g)) {
       const m = p[`${gdzie("models", w)}.json`];
       assert.ok(m, `${plugin}: brak modelu ${w}`);

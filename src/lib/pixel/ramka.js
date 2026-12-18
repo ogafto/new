@@ -4,6 +4,9 @@
 // Każdy bok rysujemy tak samo, jakby był górą: x wzdłuż od narożnika, y w głąb od zewnętrznego brzegu listwy (minus = na zewnątrz).
 // Dół to odbicie góry, boki to góra obrócona po przekątnej, prawa połowa to odbicie lewej. Dzięki temu światło układa się jednakowo dookoła.
 const PixelRamka = (() => {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- ten sam zapis co w wczytaj.js, żeby działał też skrypt sprawdzający
+  const { kolorowy, teczowy } = require('./ruch.js');
+  const h = k => [1, 3, 5].map(i => parseInt(k.slice(i, i + 2), 16)); // #rrggbb → [r, g, b]
   const FORMATY = { embed: ['Embed', 420, 170], szeroka: ['16:9', 384, 216], kwadrat: ['Kwadrat', 220, 220] };
   const MARGINES = 26; // miejsce na ozdoby dookoła listwy
   const RODZAJE = ['metal', 'drewno', 'kamien', 'krysztal', 'tkanina', 'lisc'];
@@ -19,6 +22,10 @@ const PixelRamka = (() => {
   const SRODKI = ['tabliczka', 'szyld', 'klejnot', 'medal', 'tarcza', 'grot'];
   const OZDOBY = ['kolec', 'kolce', 'krysztaly', 'lisc', 'liscie', 'pnacze', 'plomien', 'kula', 'planeta', 'moneta', 'wstega', 'skrzydlo', 'rog', 'sople', 'gwiazda', 'zebatka', 'chmura', 'blok', 'kamyki', 'grot', 'lancuch', 'koral', 'brylka', 'kolek', 'kly'];
   const BOKI = ['gora', 'dol', 'boki'];
+  const RUCHY = ['ruch', 'blysk', 'obieg', 'tecza'], KLATEK = 16; // animacje całej ramki
+  const RUCHY_RYSUNKU = ['brak', 'kolysze', 'unosi', 'podskakuje'];
+  // miękkie i wiszące ozdoby falują, lekkie się unoszą, twarde (kolce, bloki, kryształy) stoją
+  const FALUJE = ['plomien', 'lisc', 'liscie', 'pnacze', 'wstega', 'skrzydlo', 'lancuch', 'koral'], UNOSI = ['planeta', 'chmura', 'gwiazda'];
 
   // ---------- kolory: rampa odcieni z jednego koloru, w OKLCH, prawie na granicy nasycenia ekranu ----------
   const naLin = v => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
@@ -318,8 +325,9 @@ const PixelRamka = (() => {
     };
   }
 
-  function zbuduj(wej, format = 'embed') {
-    const s = popraw(wej), [, W, H] = FORMATY[format] || FORMATY.embed, R = los(s.nazwa + JSON.stringify(s.listwa));
+  // czas: ułamek pętli 0–1 albo null, gdy nic się nie rusza
+  function zbuduj(wej, format = 'embed', czas = null) {
+    const s = popraw(wej), [, W, H] = FORMATY[format] || FORMATY.embed, R = los(s.ziarno + JSON.stringify(s.listwa));
     const M = MARGINES, G = s.listwa.pasy.reduce((a, p) => a + p.px, 0), Y1 = H - M, N = W / 2 - M, NB = H / 2 - M, px = new Array(W * H).fill(null);
     const gora = (x, y) => [M + x, M + y], dol = (x, y) => [M + x, Y1 - 1 - y];
     const MAPY = { gora: [[gora, -0.4, -0.92]], dol: [[dol, -0.4, 0.92]], boki: [[(x, y) => [M + y, M + x], -0.92, -0.4], [(x, y) => [M + y, Y1 - 1 - x], 0.92, -0.4]], ekran: [[(x, y) => [x, y], -0.4, -0.92]] }; // sposób układania boku i skąd na nim pada światło
@@ -327,7 +335,9 @@ const PixelRamka = (() => {
     let mapy, pol, prosto = false; const na = (b, i) => { mapy = i === undefined ? MAPY[b] : [MAPY[b][i]]; pol = b === 'boki' ? NB : b === 'ekran' ? W : N; };
     const swiatlo = ([, a, b]) => { SW = prosto ? (Math.abs(a) > Math.abs(b) ? [Math.sign(a), 0] : [0, Math.sign(b)]) : [a, b]; }; // prosto = na środku boku, żeby obie połówki pasowały do siebie
     // część: piksele lecą na wierzch, a na tym, co pod spodem, zostaje ciemna kreska w kolorze części
+    let rusz = null; // ruch w tej klatce: (x, y) → o ile przesunąć piksel części; zawsze całe piksele
     const czesc = (c, kr = 6, gdzie = mapy) => {
+      if (rusz) c = new Map([...c].map(([k, v]) => { const [x, y] = zKlucza(k), [a, b] = rusz(x, y); return [klucz(x + a, y + b), v]; }));
       for (const [f] of gdzie) {
         const idx = (x, y) => { if (x >= pol) return -1; const [X, Y] = f(x, y); return X < 0 || Y < 0 || X >= W || Y >= H ? -1 : Y * W + X; };
         for (const [k, [m]] of c) { const [x, y] = zKlucza(k); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (kr >= 0 && !c.has(klucz(x + a, y + b))) { const i = idx(x + a, y + b); if (i >= 0 && px[i]) px[i] = [m, kr]; } }
@@ -386,7 +396,7 @@ const PixelRamka = (() => {
     // 2. listwa
     function listwa(bok) {
       na(bok); const c = P(); let d = 0;
-      for (const p of bok === 'boki' ? s.listwa.boki : s.listwa.pasy) { const f = pas(p, los(s.nazwa + p.m + p.wzor)); for (let q = 0; q < p.px; q++) for (let x = d + q + (bok === 'boki' ? 1 : 0); x < pol; x++) c.set(klucz(x, d + q), f(q, pol - 1 - x)); d += p.px; }
+      for (const p of bok === 'boki' ? s.listwa.boki : s.listwa.pasy) { const f = pas(p, los(s.ziarno + p.m + p.wzor)); for (let q = 0; q < p.px; q++) for (let x = d + q + (bok === 'boki' ? 1 : 0); x < pol; x++) c.set(klucz(x, d + q), f(q, pol - 1 - x)); d += p.px; }
       czesc(c);
     }
 
@@ -439,9 +449,11 @@ const PixelRamka = (() => {
     }
     function korona(d) { // kolce, liście albo płomienie wystające zza narożnika, po równo na obu ramionach
       na('rog'); const r = d.rozmiar / 26, K = [[7, -1, 0, -17, 10], [17, -1, 17, -9, 8], [26, -1, 35, -14, 11]].map(q => q.map(v => v * r));
+      if (czas !== null && d.korona !== 'kolce') rusz = (x, y) => { const h = Math.max(0, -Math.min(x, y)), o = Math.round(Math.min(1, h / 7) * 1.4 * fala(-h / 12, d.korona === 'plomienie' ? 2 : 1)); return y < x ? [o, 0] : [0, o]; };
       for (const [x0, y0, x1, y1, sz] of K) for (const t of [0, 1]) { const A = t ? [y0, x0] : [x0, y0], B = t ? [y1, x1] : [x1, y1], skret = (x1 > x0 ? 1 : -1) * (t ? -1 : 1);
         if (d.korona === 'liscie') jedna(c => listek(c, A, Math.atan2(B[0] - A[0], A[1] - B[1]), Math.hypot(B[0] - A[0], B[1] - A[1]) * 0.95, sz * 1.15, d.m3));
         else { jedna(c => ostrze(c, A, B, sz * 0.82, d.m3, d.korona === 'plomienie' ? 2.6 * skret : 0.8 * skret)); if (d.korona === 'plomienie') jedna(c => ostrze(c, A, [A[0] + (B[0] - A[0]) * 0.62, A[1] + (B[1] - A[1]) * 0.62], sz * 0.55, d.m2, 1.4 * skret), 4); } }
+      rusz = null;
     }
     const ZLOTY = [3, 3, 2, 2, 2, 1, 0, 0, 1, 3];
     function naroznik(d, nr) {
@@ -510,10 +522,30 @@ const PixelRamka = (() => {
       } else for (const [z2, m, p] of [[1, d.m, [2, 3, 3, 4, 4]], [0.62, d.m2, [0, 1, 2, 3, 3]]]) jedna(c => { const k = (G + 12) * z2; for (let u = 0; u < k * 1.35; u++) for (let j = 0; j < 5; j++) { const y = Math.round(-6 * z2 + u * 0.74 + (z2 < 1 ? 5 : 0)) + j; if (y < G + (z2 < 1 ? 1 : 3)) c.set(klucz(x - 1 - u, y), [m, p[j]]); } });
     }
 
+    // sąsiednie rzeczy ruszają się z przesunięciem, żeby ramka nie falowała jak jeden kawałek
+    const fala = (faza, ile = 1) => Math.sin(2 * Math.PI * (czas * ile + faza));
+    function ruchOzdoby(d, y0) {
+      if (czas === null || d.strona === 'na' || d.poz < 3 && !['plomien', ...UNOSI].includes(d.typ)) return null; // na środku boku odbicie ściskałoby liść zamiast nim kołysać
+      const f = d.poz / 37;
+      if (UNOSI.includes(d.typ)) return () => [0, Math.round(1.3 * fala(f))];
+      if (!FALUJE.includes(d.typ)) return null;
+      const ogien = d.typ === 'plomien'; // przy listwie stoi, im dalej od niej, tym mocniej faluje
+      return (x, y) => { const h = Math.abs(y - y0); return [Math.round(Math.min(1, h / 7) * (ogien ? 1.5 : 1.3) * fala(f - h / (ogien ? 11 : 26), ogien ? 2 : 1)), 0]; };
+    }
+    // wiszące i rosnące rysunki się kołyszą, latające unoszą, żywe podskakują; gdy projekt tego nie mówi, kołysze się tylko to, co wisi pod ramką
+    function ruchRysunku(ruch, q, y0, h) {
+      if (czas === null || q.gdzie === 'naroznik') return null;
+      const jak = ruch || (q.gdzie === 'dol' && q.strona === 'zewn' ? 'kolysze' : 'brak'), f = q.poz / 61;
+      if (jak === 'unosi') return () => [0, Math.round(1.4 * fala(f))];
+      if (jak === 'podskakuje') { const t = (czas * 2 + f) % 1, gora = t < 0.5 ? Math.round(3 * Math.sin(t * 2 * Math.PI)) : 0; return () => [0, -gora]; }
+      if (jak === 'kolysze') { const odGory = q.gdzie === 'dol' && q.strona === 'zewn' || q.gdzie === 'gora' && q.strona === 'wewn'; return (x, y) => [Math.round(2 * fala(f) * Math.min(1, Math.max(0, odGory ? y - y0 : y0 + h - y) / h)), 0]; }
+      return null;
+    }
+
     // ozdoby: poz 0 = środek boku, 100 = narożnik
     const ozdoba = d => {
       na(d.gdzie); const x = d.poz < 3 ? pol : Math.round(pol - pol * d.poz / 100), y = d.strona === 'wewn' ? G : d.strona === 'na' ? Math.round(G / 2) : 0, z2 = d.strona === 'wewn' ? -1 : 1;
-      const T = pts => pts.map(([u, v]) => [x + u, y - v * z2]); T.n = (u, v) => [u, -v * z2]; prosto = d.poz < 3; kladz(c => OZDOBA[d.typ](c, T, d.rozmiar, d.m, d.m2, d.skos)); prosto = false;
+      const T = pts => pts.map(([u, v]) => [x + u, y - v * z2]); T.n = (u, v) => [u, -v * z2]; prosto = d.poz < 3; rusz = ruchOzdoby(d, y); kladz(c => OZDOBA[d.typ](c, T, d.rozmiar, d.m, d.m2, d.skos)); prosto = false; rusz = null;
     };
     // od spodu: podkład i ozdoby za listwą, potem listwa, opaski, narożniki, środki
     if (s.podklad.typ !== 'brak') for (const b of { wszedzie: BOKI, gora: ['gora'], dol: ['dol'], 'gora-dol': ['gora', 'dol'], boki: ['boki'] }[s.podklad.gdzie]) podklad(s.podklad, b);
@@ -527,15 +559,16 @@ const PixelRamka = (() => {
     s.ozdoby.filter(d => d.strona === 'na').forEach(ozdoba);
     // rysunki leżą zawsze górą do góry; środkowe rysujemy po odbiciu, bo mogą być niesymetryczne
     const potem = []; na('ekran');
-    for (const { mapa: M1, miejsca } of s.rysunki) for (const q0 of miejsca) {
-      const d = { ...q0, mapa: M1 }, h = d.mapa.length, sz = d.mapa[0].length, osadz = (cx, cy) => c => rysunek(c, d.mapa, Math.round(cx - sz / 2), Math.round(cy - h / 2));
-      if (d.gdzie === 'naroznik') { const q = s.naroznik.typ === 'kostka' ? 6 : G / 2; jedna(osadz(M + q, M + q), 7); jedna(osadz(M + q, Y1 - q), 7); continue; }
+    for (const { mapa: M1, ruch, miejsca } of s.rysunki) for (const q0 of miejsca) {
+      const d = { ...q0, mapa: M1 }, h = d.mapa.length, sz = d.mapa[0].length, osadz = (cx, cy) => c => { const y0 = Math.round(cy - h / 2); rusz = ruchRysunku(ruch, d, y0, h); rysunek(c, d.mapa, Math.round(cx - sz / 2), y0); };
+      if (d.gdzie === 'naroznik') { const q = s.naroznik.typ === 'kostka' ? 6 : G / 2; jedna(osadz(M + q, M + q), 7); jedna(osadz(M + q, Y1 - q), 7); rusz = null; continue; }
       const bok = d.gdzie === 'boki', wym = bok ? sz : h, v = d.strona === 'na' ? G / 2 : d.strona === 'wewn' ? G + wym / 2 - 2 : 3 - wym / 2, p = (bok ? NB : N) * d.poz / 100;
-      if (bok) { for (const y of d.poz < 3 ? [H / 2] : [H / 2 - p, H / 2 + p]) jedna(osadz(M + v, y), 7); continue; }
+      if (bok) { for (const y of d.poz < 3 ? [H / 2] : [H / 2 - p, H / 2 + p]) jedna(osadz(M + v, y), 7); rusz = null; continue; }
       const y = d.gdzie === 'gora' ? M + v : Y1 - v; if (d.poz < 3) potem.push(osadz(W / 2, y)); else jedna(osadz(W / 2 - p, y), 7);
+      rusz = null;
     }
     for (let y = 0; y < H; y++) for (let x = 0; x < W / 2; x++) px[y * W + W - 1 - x] = px[y * W + x];
-    potem.forEach(f => jedna(f, 7));
+    potem.forEach(f => jedna(f, 7)); rusz = null;
     // na końcu jeden ciemny obrys dookoła całości
     const obrys = []; px.forEach((p, i) => { if (p) return; const x = i % W, o = (x > 0 && px[i - 1]) || (x < W - 1 && px[i + 1]) || px[i - W] || px[i + W]; if (o) obrys.push([i, [o[0], 7]]); });
     for (const [i, v] of obrys) px[i] = v;
@@ -561,11 +594,11 @@ const PixelRamka = (() => {
     if (!boki.length) boki.push(...pasy.map(p => ({ ...p })));
     while (suma(boki) > suma(pasy)) boki.reduce((a, p) => p.px > a.px ? p : a).px--;
     boki.reduce((a, p) => p.px > a.px ? p : a).px += suma(pasy) - suma(boki);
-    const n = w.naroznik || {}, o = w.opaski || {}, d = w.podklad || {}, rysunki = tab(w.rysunki, 5).map(s => ({ mapa: mapa(s?.mapa, mat), miejsca: tab(s?.miejsca, 4).map(q => ({ gdzie: z(q?.gdzie, [...BOKI, 'naroznik'], 'gora'), strona: z(q?.strona, ['zewn', 'wewn', 'na'], 'na'), poz: licz(q?.poz, 0, 100, 0) })) })).filter(s => s.mapa.length && s.miejsca.length);
+    const n = w.naroznik || {}, o = w.opaski || {}, d = w.podklad || {}, rysunki = tab(w.rysunki, 5).map(s => ({ mapa: mapa(s?.mapa, mat), ruch: z(s?.ruch, RUCHY_RYSUNKU, ''), miejsca: tab(s?.miejsca, 4).map(q => ({ gdzie: z(q?.gdzie, [...BOKI, 'naroznik'], 'gora'), strona: z(q?.strona, ['zewn', 'wewn', 'na'], 'na'), poz: licz(q?.poz, 0, 100, 0) })) })).filter(s => s.mapa.length && s.miejsca.length);
     const szlif = z(w.kamien?.szlif, SZLIFY, 'brak'), bez = szlif === 'brak'; // bez kamieni wszystko, co je trzyma, zamienia się w zwykły metal
     const rog = (t, d) => { const x = z(t, NAROZNIKI, d); if (bez && x === 'klejnot') return 'okucie'; return x === 'rysunek' && !rysunki.some(s => s.miejsca.some(q => q.gdzie === 'naroznik')) ? 'plyta' : x; };
-    return {
-      nazwa: String(w.nazwa || 'Ramka').slice(0, 40), materialy: mat, listwa: { pasy, boki },
+    return { // ziarno trzyma ten sam układ desek i pęknięć, nawet po zmianie nazwy
+      nazwa: String(w.nazwa || 'Ramka').slice(0, 40), ziarno: String(w.ziarno || w.nazwa || 'Ramka').slice(0, 40), pomysl: String(w.pomysl || '').slice(0, 300), materialy: mat, listwa: { pasy, boki },
       podklad: { typ: z(d.typ, PODKLADY, 'brak'), m: M(d.m, 1), m2: M(d.m2, 0), wys: Math.round(licz(d.wys, 3, 10, 6)), gdzie: z(d.gdzie, ['wszedzie', 'gora', 'dol', 'gora-dol', 'boki'], 'wszedzie') },
       prog: w.prog && z(w.prog.typ, PROGI, 'brak') !== 'brak' ? { typ: w.prog.typ, m: M(w.prog.m, 1), m2: M(w.prog.m2, 0), px: Math.round(licz(w.prog.px, 2, 7, 4)) } : null,
       opaski: { typ: bez && o.typ === 'klamra' ? 'prosta' : z(o.typ, OPASKI, 'brak'), m: M(o.m), m2: M(o.m2, 1), ile: Math.round(licz(o.ile, 1, 6, 3)) },
@@ -577,7 +610,12 @@ const PixelRamka = (() => {
     };
   }
   // odpowiedź AI: JSON, czasem z blokiem kodu albo zdaniem dookoła
-  const zTekstu = t => popraw(JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)));
+  // przy poprawce ma tylko zmienione pola, reszta zostaje ze starej ramki; materiał, którego AI nie odesłało, też zostaje
+  function zTekstu(t, stara) {
+    const w = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)), nowe = Array.isArray(w?.materialy) ? w.materialy : null;
+    const materialy = stara && nowe ? [...nowe, ...stara.materialy.filter(m => !nowe.some(n => n?.id === m.id))].sort((a, b) => String(a?.id).localeCompare(String(b?.id))) : w.materialy;
+    return popraw({ ...stara, ...w, materialy, ziarno: stara?.ziarno });
+  }
   // mapa rysunku: najwyżej 32×24, tylko znane litery, bez pustych brzegów
   function mapa(v, mat) {
     const id = mat.map(m => m.id).join(''); let m = tab(v, 24).map(r => [...String(r)].slice(0, 32).map(c => c === '#' || c === '*' || id.includes(c) ? c : '.').join(''));
@@ -587,13 +625,40 @@ const PixelRamka = (() => {
     return m.length > 3 ? m : [];
   }
 
-  // projekt → piksele RGBA w prawdziwym rozmiarze
-  function piksel(spec, format) {
-    const { W, H, px, spec: s } = zbuduj(spec, format), K = Object.fromEntries(s.materialy.map(m => [m.id, rampa(m.kolor, m.rodzaj)])), out = new Uint8ClampedArray(W * H * 4);
+  // o ile tonów jaśniej: smuga idzie po skosie przez całą ramkę (blysk) albo cztery światła biegną po obwodzie (obieg)
+  const SWIATLO = {
+    blysk: (x, y, W, H, t) => { const d = x + y - (t * 1.6 * (W + H + 34) - 34); return d >= 6 && d < 28 ? 2 : d >= 0 && d < 34 ? 1 : 0; },
+    obieg: (x, y, W, H, t) => {
+      const L = 2 * (W + H), [bok, ile] = [y, W - 1 - x, H - 1 - y, x].reduce((a, v, i) => v < a[1] ? [i, v] : a, [0, Infinity]);
+      if (ile > 60) return 0;
+      const s = [x, W + y, W + H + W - x, 2 * W + H + H - y][bok], d = (((t * L / 4 - s) % (L / 4)) + L / 4) % (L / 4); // za światłem ciągnie się krótki ogon
+      return d < 12 ? 2 : d < 44 ? 1 : 0;
+    },
+    ruch: (x, y, W, H, t) => Math.min(1, SWIATLO.blysk(x, y, W, H, t)),
+  };
+
+  // projekt → piksele RGBA w prawdziwym rozmiarze; ruch i czas (0–1) to jedna klatka animacji
+  function piksel(spec, format, ruch, czas = 0) {
+    const { W, H, px, spec: s } = zbuduj(spec, format, ruch === 'ruch' ? czas : null), K = Object.fromEntries(s.materialy.map(m => [m.id, rampa(m.kolor, m.rodzaj)])), out = new Uint8ClampedArray(W * H * 4);
     K['#'] = ['#ffffff'];
-    px.forEach((p, i) => { if (!p) return; const k = K[p[0]][p[1]] || '#ffffff'; out[i * 4] = parseInt(k.slice(1, 3), 16); out[i * 4 + 1] = parseInt(k.slice(3, 5), 16); out[i * 4 + 2] = parseInt(k.slice(5, 7), 16); out[i * 4 + 3] = 255; });
+    const swiatlo = SWIATLO[ruch], teczowa = ruch === 'tecza' && s.materialy.some(m => kolorowy(h(m.kolor)));
+    px.forEach((p, i) => {
+      if (!p) return;
+      const x = i % W, y = Math.floor(i / W), ton = swiatlo && p[1] < 6 ? Math.max(0, p[1] - swiatlo(x, y, W, H, czas)) : p[1];
+      let k = h(K[p[0]][ton] || '#ffffff');
+      if (ruch === 'tecza' && (!teczowa || kolorowy(k))) k = teczowy(k, Math.round((x + y) * 24 / (W + H)) * 15 - czas * 360);
+      out.set([...k, 255], i * 4);
+    });
     return { W, H, dane: out };
   }
-  return { FORMATY, RODZAJE, WZORY, RELIEFY, PODKLADY, PROGI, KORONY, OPASKI, NAROZNIKI, SZLIFY, OPRAWY, SRODKI, OZDOBY, BOKI, rampa, popraw, zTekstu, piksel };
+
+  // animacja całej ramki: klatki jedna pod drugą; bez ruchu albo z nieznanym jest jedna klatka
+  function film(spec, format, ruch) {
+    const klatek = RUCHY.includes(ruch) ? KLATEK : 1, klatki = Array.from({ length: klatek }, (_, i) => piksel(spec, format, klatek > 1 ? ruch : null, i / KLATEK));
+    const { W, H, dane } = klatki[0], data = new Uint8ClampedArray(dane.length * klatek);
+    klatki.forEach((k, i) => data.set(k.dane, i * dane.length));
+    return { data, W, H, klatek };
+  }
+  return { FORMATY, RODZAJE, WZORY, RELIEFY, PODKLADY, PROGI, KORONY, OPASKI, NAROZNIKI, SZLIFY, OPRAWY, SRODKI, OZDOBY, BOKI, RUCHY, RUCHY_RYSUNKU, rampa, popraw, zTekstu, piksel, film };
 })();
 module.exports = PixelRamka;

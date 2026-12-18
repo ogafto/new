@@ -90,26 +90,35 @@ const PixelStyl = (() => {
     });
   }
 
+  // prostokąt zajęty przez rysunek i liczba pikseli
+  function ramka(m) {
+    let x0 = Infinity, y0 = Infinity, x1 = -1, y1 = -1, ile = 0;
+    m.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') { ile++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+    return { x0, y0, w: x1 - x0 + 1, h: y1 - y0 + 1, ile };
+  }
+  // wielkości osobnych części; stykanie się samym rogiem nie łączy
+  function kawalki(m) {
+    const byl = m.map(r => [...r].map(() => false)), czesci = [], pelny = (x, y) => (m[y]?.[x] ?? '.') !== '.';
+    m.forEach((r, y) => [...r].forEach((c, x) => {
+      if (c === '.' || byl[y][x]) return;
+      let n = 0; const stos = [[x, y]]; byl[y][x] = true;
+      while (stos.length) { const [a, b] = stos.pop(); n++; for (const [dx, dy] of BOKI) { const q = a + dx, s = b + dy; if (pelny(q, s) && !byl[s][q]) { byl[s][q] = true; stos.push([q, s]); } } }
+      czesci.push(n);
+    }));
+    return czesci;
+  }
+
   // kontrola mapy przed rysowaniem; zwraca mapę wyśrodkowaną albo listę błędów
   function sprawdz(wejscie) {
     const bledy = [], m = (Array.isArray(wejscie) ? wejscie : String(wejscie).trim().split('\n')).map(r => r.trim());
     if (m.length !== N || m.some(r => r.length !== N)) return { ok: false, bledy: ['mapa musi mieć 16 wierszy po 16 znaków'] };
     const zle = new Set([...m.join('')].filter(c => !ZNAKI.has(c)));
     if (zle.size) bledy.push('nieznane znaki: ' + [...zle].join(' '));
-    let x0 = N, y0 = N, x1 = -1, y1 = -1, ile = 0;
-    m.forEach((r, y) => [...r].forEach((c, x) => { if (c !== '.') { ile++; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); } }));
+    const { x0, y0, w, h, ile } = ramka(m);
     if (ile < 40) bledy.push('za mało pikseli: ' + ile);
-    const w = x1 - x0 + 1, h = y1 - y0 + 1;
     if (Math.max(w, h) < 10) bledy.push(`za mały kształt: ${w}×${h}, potrzeba co najmniej 10 w jedną stronę`);
     if (w > 14 || h > 14) bledy.push(`za duży kształt: ${w}×${h}, obrys potrzebuje 1 px wolnego z każdej strony`);
-    // luźne pojedyncze piksele psują sylwetkę
-    const byl = m.map(r => [...r].map(() => false)), czesci = [];
-    m.forEach((r, y) => [...r].forEach((c, x) => {
-      if (c === '.' || byl[y][x]) return;
-      let n = 0; const stos = [[x, y]]; byl[y][x] = true;
-      while (stos.length) { const [a, b] = stos.pop(); n++; for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = a + dx, s = b + dy; if (!pusty(m, q, s) && !byl[s][q]) { byl[s][q] = true; stos.push([q, s]); } } }
-      czesci.push(n);
-    }));
+    const czesci = kawalki(m); // luźne pojedyncze piksele psują sylwetkę
     if (czesci.some(n => n < 3)) bledy.push('luźne pojedyncze piksele');
     if (czesci.length > 3) bledy.push('za dużo osobnych kawałków: ' + czesci.length);
     const mat = new Set([...m.join('')].filter(c => c in MATERIALY));
@@ -139,6 +148,6 @@ const PixelStyl = (() => {
     return { data, width: N, height: N };
   }
 
-  return { MATERIALY, PLASKIE, STYLE, styl, sprawdz, rysuj };
+  return { MATERIALY, PLASKIE, STYLE, styl, sprawdz, rysuj, kawalki, ramka };
 })();
 module.exports = PixelStyl;

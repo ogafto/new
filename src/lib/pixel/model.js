@@ -8,7 +8,7 @@ const PixelModel = (() => {
   const zakres = (v, a, b) => Math.min(b, Math.max(a, v));
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   const mod = (v, n) => ((v % n) + n) % n;
-  const zaok = v => v.map(x => Math.round(x * 1000) / 1000);
+  const zaok = v => v.map(x => Math.round(x * 1000) / 1000 + 0); // + 0, bo −0 po zapisie w bazie wraca jako 0
 
   // rodzaj w grze: k = wielkość z boku względem zwykłego przedmiotu, oczy = widok z oczu (s skala, g miejsce dłoni: prawo, góra, przód, o obrót do gracza, p pochylenie)
   const MAT = ['wooden', 'stone', 'iron', 'golden', 'diamond', 'netherite'], OCZY = { s: .32, g: [.66, -.62, -1], o: -72, p: 10 }, TRZONEK = { s: .29, g: [.74, -.66, -1.12], o: -66, p: 8 };
@@ -21,6 +21,8 @@ const PixelModel = (() => {
     mlot: { nazwa: 'Młot', k: .46, oczy: TRZONEK, jako: ['mace'] },
     luk: { nazwa: 'Łuk', k: .46, oczy: { s: .3, g: [.62, -.2, -1.05], o: -72, p: 8 }, jako: ['bow'] },
     kostur: { nazwa: 'Kostur', k: .5, oczy: TRZONEK, jako: ['stick', 'blaze_rod'] },
+    skrzynka: { nazwa: 'Skrzynka', jako: ['', 'exposed_', 'weathered_', 'oxidized_'].map(m => `waxed_${m}copper_trapdoor`) }, // stoi na ziemi (y = 0), wieko obraca się na zawiasie z tyłu; klapa, bo sama otwiera się od kliknięcia
+    obiekt: { nazwa: 'Obiekt', jako: ['paper', 'stick', 'carrot_on_a_stick', 'totem_of_undying', 'heart_of_the_sea', 'nautilus_shell', 'echo_shard', 'amethyst_shard'] }, // wszystko inne: maskotka, figurka, lampa; stoi na ziemi i w ręce wygląda jak blok
   };
 
   // ---------- wzory materiału: przesunięcie tonu; u, v = piksele; t = wzdłuż kreski, a = w poprzek (−1…1) ----------
@@ -42,9 +44,22 @@ const PixelModel = (() => {
     pioro: (u, v, s, t, a) => Math.abs(a) < 0.22 ? 0.9 : mod(Math.round(t + Math.abs(a) * 3), 4) === 0 ? -1 : 0,
     sloje: (u, v) => mod(v, 2) ? 0.4 : -0.6,
   };
-  function kolor(M, nazwa, ton, u, v, s, t = v, a = 0) {
-    const m = M[nazwa], r = m.plamy && plama(u, v, s + 77, m.plamy.skala) > 1 - m.plamy.ile ? M[m.plamy.m].r : m.r;
-    return rgb(r[zakres(Math.round(3 + ton + WZORY[m.w](u, v, s, t, a) * m.sila), 0, 5)]);
+  // ---------- ruch: animowana tekstura; f = chwila 0–1, t = wzdłuż kreski, [x, y] = miejsce na całym modelu. Każdy ruch zapętla się bez skoku. ----------
+  const KLATEK = 16, TAU = Math.PI * 2;
+  const pas = d => Math.abs(d) < 2.5 ? 2.6 : Math.abs(d) < 5 ? 1.2 : 0;
+  const RUCHY = {
+    pulsuje: f => 1.5 * Math.sin(f * TAU),
+    migocze: (f, u, v, s) => 1.7 * Math.sin((f + hash(u >> 1, v >> 1, s)) * TAU),
+    plomien: (f, u, v, s, t, x, y) => { const q = y / 3 - f * 8, a = Math.floor(q), k = q - a, h = i => hash(Math.floor(x / 2), mod(i, 8), 5) - .5; return 4.2 * (h(a) * (1 - k) + h(a + 1) * k); }, // plamy płyną w górę, co 8 kratek szumu wracają na początek
+    plynie: (f, u, v, s, t) => 1.4 * Math.sin((t / 9 - f) * TAU),
+    blysk: (f, u, v, s, t, x, y) => pas(x + y + 34 - f * 170),
+  };
+  let klatek = 1; // ile chwil liczymy naraz: kolor to wtedy klatek × [r, g, b], więc układ tekstury jest w każdej klatce ten sam
+  function kolor(M, nazwa, ton, u, v, s, t = v, a = 0, x = u, y = v) {
+    const w = M[nazwa], m = w.plamy && plama(u, v, s + 77, w.plamy.skala) > 1 - w.plamy.ile ? M[w.plamy.m] : w, c = 3 + ton + WZORY[w.w](u, v, s, t, a) * w.sila;
+    const odcien = d => rgb(m.r[zakres(Math.round(c + d), 0, 5)]);
+    if (klatek === 1) return odcien(0);
+    const ruch = RUCHY[m.ruch]; return Array.from({ length: klatek }, (_, i) => odcien(ruch ? ruch(i / klatek, u, v, s, t, x, y) : 0)).flat();
   }
 
   // ---------- płyta: warstwy rysowane jedna na drugiej na siatce 48×48; każda kratka ma kolor, grubość i przesunięcie w głąb ----------
@@ -98,19 +113,23 @@ const PixelModel = (() => {
   }
 
   // ---------- projekt → elementy i tekstura ----------
-  function zbuduj(spec) {
+  // ruch: 'projekt' = materiały ruszają się tak, jak chce projekt, 'blysk' = światło przebiega po całym modelu, 'brak' = zwykła tekstura
+  function zbuduj(spec, ruch = 'brak') {
+    if (ruch === 'blysk') spec = { ...spec, mat: Object.fromEntries(Object.entries(spec.mat).map(([n, m]) => [n, { ...m, ruch }])) };
+    klatek = ruch === 'brak' || !ruszaSie(spec) ? 1 : KLATEK;
     for (const S of [128, 256, 512]) { const m = zloz(spec, S); if (m) return m; }
     throw new Error('tekstura modelu się nie mieści');
   }
+  const ruszaSie = spec => Object.values(spec.mat).some(m => m.ruch);
   function zloz(spec, S) {
-    const M = spec.mat, px = new Uint8ClampedArray(S * S * 4), pamiec = new Map(), ziarno = spec.ziarno;
+    const M = spec.mat, px = new Uint8ClampedArray(S * S * 4 * klatek), pamiec = new Map(), ziarno = spec.ziarno;
     let el = [], kx = 0, ky = 0, kh = 0, pelna = false;
     // obraz = wiersze kolorów (góra → dół); zwraca położenie w teksturze
     const wklej = o => {
       const klucz = JSON.stringify(o); if (pamiec.has(klucz)) return pamiec.get(klucz);
       const h = o.length, w = o[0].length;
       if (kx + w > S) { kx = 0; ky += kh; kh = 0; } if (ky + h > S || w > S) { pelna = true; return [0, 0]; }
-      o.forEach((r, j) => r.forEach((c, i) => { if (c) px.set([...c, 255], ((ky + j) * S + kx + i) * 4); }));
+      o.forEach((r, j) => r.forEach((c, i) => { if (c) for (let n = 0; n < klatek; n++) px.set([c[n * 3], c[n * 3 + 1], c[n * 3 + 2], 255], (((n * S) + ky + j) * S + kx + i) * 4); })); // klatki jedna pod drugą
       const m = [kx, ky]; kx += w; kh = Math.max(kh, h); pamiec.set(klucz, m); return m;
     };
     const uv = ([x, y], w, h) => ({ uv: [x, y, x + w, y + h].map(v => v * 16 / S) }), odw = f => ({ uv: [f.uv[2], f.uv[1], f.uv[0], f.uv[3]] });
@@ -146,12 +165,12 @@ const PixelModel = (() => {
           F.south = przod; F.north = odw(przod);
           if (le) F.west = uv(wklej(le), gl, h); if (pr) F.east = uv(wklej(pr), gl, h);
           if (go) F.up = uv(wklej(obr(go)), w, gl); if (dol) F.down = uv(wklej(obr(dol)), w, gl);
-          el.push({ from: [X0, Y0, z0], to: [X0 + w, Y0 + h, z1], rotation: obrot(p.obr), faces: F });
+          el.push({ from: [X0, Y0, z0], to: [X0 + w, Y0 + h, z1], rotation: obrot(p.obr), wieko: p.wieko, czesc: p.czesc, faces: F });
         } else { // płyta prostopadła: oś x rysunku idzie w głąb (z)
           F.west = przod; F.east = odw(przod);
           if (le) F.north = uv(wklej(le), gl, h); if (pr) F.south = uv(wklej(pr), gl, h);
           if (go) F.up = uv(wklej(go), gl, w); if (dol) F.down = uv(wklej([...dol].reverse()), gl, w);
-          el.push({ from: [z0, Y0, X0], to: [z1, Y0 + h, X0 + w], rotation: obrot(p.obr), faces: F });
+          el.push({ from: [z0, Y0, X0], to: [z1, Y0 + h, X0 + w], rotation: obrot(p.obr), wieko: p.wieko, czesc: p.czesc, faces: F });
         }
       }
     }
@@ -162,21 +181,21 @@ const PixelModel = (() => {
       for (const f in rozm) {
         const rys = b.tex[f] || (f !== 'up' && f !== 'down' && b.tex.boki) || null, [fw, fh] = rys ? [rys[0].length, rys.length] : rozm[f].map(v => Math.max(1, Math.round(v)));
         F[f] = uv(wklej(Array.from({ length: fh }, (_, j) => Array.from({ length: fw }, (_, i) => {
-          const e = rys && b.k[rys[j][i]]; if (e) return e[0] === null ? null : ciemniej(kolor(M, e[0], e[1], i, j, s), jasn[f]);
+          const e = rys && b.k[rys[j][i]]; if (e) return e[0] === null ? null : ciemniej(kolor(M, e[0], e[1], i, j, s, j, 0, cx - w / 2 + i, cy + h / 2 - j), jasn[f]);
           let ton = b.ton;
           if (fw > 2 || fh > 2) { if (j === 0) ton += 0.9; else if (i === 0) ton += 0.5; if (j === fh - 1) ton -= 1; else if (i === fw - 1) ton -= 0.6; } else if (fw * fh > 1) ton += j === 0 && i === 0 ? 0.8 : j === fh - 1 && i === fw - 1 ? -0.8 : 0;
           const [u, v] = dlugaY || f === 'up' ? [i, j] : [j, i];
-          return ciemniej(kolor(M, b.m, ton, u, v + nr, s, v, fw > 1 ? (i / (fw - 1)) * 2 - 1 : 0), jasn[f]);
+          return ciemniej(kolor(M, b.m, ton, u, v + nr, s, v, fw > 1 ? (i / (fw - 1)) * 2 - 1 : 0, cx - w / 2 + i, cy + h / 2 - j), jasn[f]);
         }))), fw, fh);
       }
-      el.push({ from: [cx - w / 2 - p, cy - h / 2 - p, cz - d / 2 - p], to: [cx + w / 2 + p, cy + h / 2 + p, cz + d / 2 + p], rotation: obrot(b.obr), faces: F });
+      el.push({ from: [cx - w / 2 - p, cy - h / 2 - p, cz - d / 2 - p], to: [cx + w / 2 + p, cy + h / 2 + p, cz + d / 2 + p], rotation: obrot(b.obr), wieko: b.wieko, czesc: b.czesc, faces: F });
     });
     if (pelna) return null;
     if (!el.length) throw new Error('pusty model');
     // gra nie wczyta niczego poza −16…32: wystające części przycinamy
     el = el.map(e => ({ ...e, from: zaok(e.from.map(v => zakres(v, MIN, MAX))), to: zaok(e.to.map(v => zakres(v, MIN, MAX))) })).filter(e => e.from.every((v, i) => v < e.to[i]));
-    for (const e of el) { if (!e.rotation) delete e.rotation; for (const f in e.faces) e.faces[f].texture = '#0'; }
-    return { elements: el, S, px };
+    for (const e of el) { if (!e.rotation) delete e.rotation; if (!e.wieko) delete e.wieko; if (!e.czesc) delete e.czesc; for (const f in e.faces) e.faces[f].texture = '#0'; }
+    return { elements: el, S, px, klatek };
   }
 
   // ---------- trzymanie w grze: dłoń ma wypaść tam, gdzie przy zwykłym przedmiocie ----------
@@ -186,9 +205,78 @@ const PixelModel = (() => {
     z: a => ([x, y, z]) => [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a), z],
   };
   const R = ([a, b, c]) => v => OBR.x(a * D)(OBR.y(b * D)(OBR.z(c * D)(v)));
-  const obroc = (e, p) => { if (!e.rotation) return p; const o = e.rotation.origin; return OBR[e.rotation.axis](e.rotation.angle * D)(p.map((v, j) => v - o[j])).map((v, j) => v + o[j]); };
+  const wokol = (p, { origin: o, axis, angle }) => OBR[axis](angle * D)(p.map((v, j) => v - o[j])).map((v, j) => v + o[j]);
+  const obroc = (e, p) => { if (e.rotation) p = wokol(p, e.rotation); return e.uchyl ? wokol(p, e.uchyl) : p; };
+  // Otwarte wieko. kat = dowolny kąt na obrazek; bez kąta wersja do gry: 45° i jeden obrót na klocek, bo więcej gra nie przyjmie.
+  function otworz(m, spec, kat) {
+    const zawias = { origin: [8, ...spec.zawias], axis: 'x', angle: -(kat ?? 45) };
+    return { ...m, elements: m.elements.map(e => {
+      if (!e.wieko) return e;
+      if (kat !== undefined) return { ...e, uchyl: zawias };
+      if (!e.rotation) return { ...e, rotation: zawias };
+      // klocek z własnym obrotem: jego środek jedzie z wiekiem, a obrót zostaje tylko wokół zawiasu
+      const sr = e.from.map((v, i) => (v + e.to[i]) / 2), c = wokol(wokol(sr, e.rotation), zawias), p = c.map((v, i) => v - sr[i]), kat2 = e.rotation.axis === 'x' ? zakres(e.rotation.angle - 45, -45, 45) : -45;
+      const from = e.from.map((v, i) => v + p[i]), to = e.to.map((v, i) => v + p[i]); if ([...from, ...to].some(v => v < MIN || v > MAX)) return { ...e, rotation: zawias };
+      return { ...e, from: zaok(from), to: zaok(to), rotation: { origin: zaok(c), axis: 'x', angle: kat2 } };
+    }) };
+  }
+  // ---------- animacja części: klatki modelu, które gra przełącza 10 razy na sekundę ----------
+  // Część to płyty i klocki z tym samym polem czesc; „wieko” to też wszystko z wieko true. Każda część obraca się wokół jednej osi
+  // przez swój punkt i może się przesuwać. Kąty zaokrąglamy do 22.5°, a obrót klocka z własnym obrotem na innej osi zastępuje ruch jego środka:
+  // tyle wczyta Minecraft 1.21.4. Klatek jest tyle, żeby 600 dziesiątych sekundy w minucie dzieliło się bez reszty (paczka liczy czas zegarem).
+  const FPS = 10, KLATKI = [5, 10, 12, 15, 20, 24, 25, 30, 40];
+  const krok = a => Math.round(a / 22.5) * 22.5 + 0;
+  const plus = (a, b) => a.map((v, i) => v + b[i]);
+  function stanCzesci(c, f) { // kąt i przesunięcie części w chwili f (0–1); między klatkami płynnie, ostatnia przechodzi w pierwszą
+    const K = c.klatki, L = [...(K[0][0] > 0 ? [[K.at(-1)[0] - 1, K.at(-1)[1], K.at(-1)[2]]] : []), ...K, ...(K.at(-1)[0] < 1 ? [[K[0][0] + 1, K[0][1], K[0][2]]] : [])];
+    const i = Math.max(0, L.findLastIndex(k => k[0] <= f)), a = L[i], b = L[Math.min(i + 1, L.length - 1)], t = b[0] > a[0] ? (f - a[0]) / (b[0] - a[0]) : 0, g = (1 - Math.cos(Math.PI * t)) / 2;
+    return { kat: a[1] + (b[1] - a[1]) * g, prz: a[2].map((v, j) => v + (b[2][j] - v) * g) };
+  }
+  function ruszElement(e, os, kat, P, d) {
+    const r = e.rotation, O = r ? r.origin : P, O2 = kat ? wokol(O, { origin: P, axis: os, angle: kat }) : O, t = plus(O2.map((v, i) => v - O[i]), d);
+    const n = { ...e, from: plus(e.from, t), to: plus(e.to, t) };
+    if (r) n.rotation = { ...r, origin: plus(r.origin, t), ...(r.axis === os && { angle: zakres(r.angle + kat, -45, 45) }) };
+    if (n.rotation?.angle === 0) delete n.rotation; // obrót wrócił do zera
+    else if (kat) n.rotation = { origin: plus(P, d), axis: os, angle: zakres(kat, -45, 45) };
+    return n;
+  }
+  // m = zbudowany model; null, gdy projekt nie ma ruchu albo żadna część nie istnieje
+  function animuj(m, spec) {
+    const A = spec.anim; if (!A) return null;
+    const czesci = A.czesci.map(c => ({ ...c, el: m.elements.flatMap((e, i) => e.czesc === c.c || (c.c === 'wieko' && e.wieko) ? [i] : []) })).filter(c => c.el.length);
+    if (!czesci.length) return null;
+    const n = KLATKI.reduce((a, b) => Math.abs(b - A.czas * FPS) < Math.abs(a - A.czas * FPS) ? b : a);
+    const klatki = Array.from({ length: n }, (_, k) => {
+      const el = [...m.elements];
+      for (const c of czesci) {
+        const { kat, prz } = stanCzesci(c, k / n), a = krok(kat), d = zaok(prz.map(v => Math.round(v * 4) / 4)); // ćwierć piksela: gładko, a klatki się powtarzają
+        for (const i of c.el) {
+          const e = ruszElement(el[i], c.os, a, c.punkt, d), from = zaok(e.from.map(v => zakres(v, MIN, MAX))), to = zaok(e.to.map(v => zakres(v, MIN, MAX)));
+          el[i] = from.every((v, j) => v < to[j]) ? { ...e, from, to, ...(e.rotation && { rotation: { ...e.rotation, origin: zaok(e.rotation.origin) } }) } : null; // wyjechał poza model: w tej klatce go nie ma
+        }
+      }
+      return el;
+    });
+    return { fps: FPS, klatki };
+  }
+
+  // przód na północ (−z): tak ustawiają modele pluginy z meblami i ModelEngine
+  const ZA = { north: 'south', south: 'north', east: 'west', west: 'east', up: 'up', down: 'down' };
+  const odwroc = elements => elements.map(({ from: a, to: b, rotation: r, faces, ...e }) => ({
+    ...e, from: zaok([16 - b[0], a[1], 16 - b[2]]), to: zaok([16 - a[0], b[1], 16 - a[2]]), ...(r && { rotation: { ...r, origin: zaok([16 - r.origin[0], r.origin[1], 16 - r.origin[2]]), angle: r.axis === 'y' ? r.angle : -r.angle } }),
+    faces: Object.fromEntries(Object.entries(faces).map(([f, s]) => [ZA[f], ZA[f] === f ? { ...s, uv: [s.uv[2], s.uv[3], s.uv[0], s.uv[1]] } : s])),
+  }));
   const rogi = m => m.elements.flatMap(e => Array.from({ length: 8 }, (_, i) => obroc(e, [0, 1, 2].map(j => (i >> j & 1 ? e.to : e.from)[j])).map(v => v - 8)));
+  const ramy = (P, rot) => { const q = P.map(R(rot)); return [0, 1, 2].map(i => [Math.min(...q.map(p => p[i])), Math.max(...q.map(p => p[i]))]); };
+  // skrzynka trzymana jak zwykły blok, zmniejszona do jego wielkości
+  function trzymanieBloku(m) {
+    const P = rogi(m), [X, Y, Z] = ramy(P, [0, 0, 0]), k = 16 / Math.max(...[X, Y, Z].map(([a, b]) => b - a)), sr = [X, Y, Z].map(([a, b]) => (a + b) / 2);
+    const daj = (rot, sk, tr) => ({ rotation: rot, translation: zaok(R(rot)(sr.map(v => v * sk * k)).map((v, i) => tr[i] - v)), scale: zaok([sk * k, sk * k, sk * k]) });
+    const ikona = [24, -35, 0], [A, B] = ramy(P, ikona), naIkone = 15.6 / Math.max(A[1] - A[0], B[1] - B[0]) / k;
+    return { thirdperson_righthand: daj([75, 45, 0], .42, [0, 2.5, 0]), thirdperson_lefthand: daj([75, 45, 0], .42, [0, 2.5, 0]), firstperson_righthand: daj([0, 45, 0], .45, [0, 1, 0]), firstperson_lefthand: daj([0, -45, 0], .45, [0, 1, 0]), gui: daj(ikona, naIkone, [0, 0, 0]), ground: daj([0, 0, 0], .4, [0, 3, 0]), fixed: daj([0, 180, 0], .75, [0, 0, 0]) };
+  }
   function trzymanie(m, spec) {
+    if (spec.typ === 'skrzynka' || spec.typ === 'obiekt') return trzymanieBloku(m);
     const { k, oczy: c } = TYPY[spec.typ], luk = spec.typ === 'luk', gm = [spec.chwyt[0] - 8, spec.chwyt[1] - 8, 0], gv = luk ? [-2.4, 2.4, 0] : [-4.5, -4.5, 0], P = rogi(m);
     const suma = (a, b, m = 1) => a.map((v, i) => v + m * b[i]);
     // rot = faktyczny obrót, cel = gdzie ma wypaść dłoń (w 1/16 bloku); dla lewej ręki gra sama odwraca Y i Z obrotu oraz X przesunięcia
@@ -251,6 +339,7 @@ const PixelModel = (() => {
       const r = tab(m?.r, 6).filter(h => /^#[0-9a-f]{6}$/i.test(h)); if (!r.length || !/^[\p{L}\d-][\p{L}\d_-]{0,23}$/u.test(n)) continue;
       while (r.length < 6) r.push(r.at(-1));
       mat[n] = { r, w: Object.hasOwn(WZORY, m.w) ? m.w : 'gladki', sila: licz(m.sila, 0, 2, 1) }; if (m.plamy && typeof m.plamy === 'object') mat[n].plamy = { m: m.plamy.m, ile: licz(m.plamy.ile, 0, 1, .4), skala: licz(m.plamy.skala, 1, 12, 3) };
+      if (Object.hasOwn(RUCHY, m.ruch)) mat[n].ruch = m.ruch;
     }
     if (!Object.keys(mat).length) mat.stal = { r: ['#22252f', '#3c4250', '#626b7d', '#919cae', '#c3ccd8', '#f6fafd'], w: 'metal', sila: 1 };
     const pierwszy = Object.keys(mat)[0], jest = v => typeof v === 'string' && Object.hasOwn(mat, v), Mm = v => v === null ? null : jest(v) ? v : pierwszy;
@@ -278,13 +367,14 @@ const PixelModel = (() => {
       } else return [];
       warstw++; return [o];
     };
-    const plyty = tab(w.plyty, 12).map(p => { const o = { srodek: licz(p?.srodek, -16, 32, 8), dx: licz(p?.dx, -8, 8, 0), dy: licz(p?.dy, -8, 8, 0), warstwy: tab(p?.warstwy, 60).flatMap(warstwa) }; if (p?.os === 'x') o.os = 'x'; opcja(o, 'obr', obrot(p?.obr, [8, 8, o.srodek])); return o; }).filter(p => p.warstwy.length);
+    const czesc = (o, c) => { if (typeof c === 'string' && /^[\p{L}\d_-]{1,16}$/u.test(c)) o.czesc = c; };
+    const plyty = tab(w.plyty, 12).map(p => { const o = { srodek: licz(p?.srodek, -16, 32, 8), dx: licz(p?.dx, -8, 8, 0), dy: licz(p?.dy, -8, 8, 0), warstwy: tab(p?.warstwy, 60).flatMap(warstwa) }; if (p?.os === 'x') o.os = 'x'; if (p?.wieko === true) o.wieko = true; czesc(o, p?.czesc); opcja(o, 'obr', obrot(p?.obr, [8, 8, o.srodek])); return o; }).filter(p => p.warstwy.length);
     const klocki = tab(w.klocki, 160).flatMap(b => {
       if (!b || !liczby(b.s, 3)) return [];
       const k = znaki(b.k), tex = Object.fromEntries(Object.entries(b.tex && typeof b.tex === 'object' ? b.tex : {}).filter(([f]) => ['boki', ...Object.keys(SCIANY)].includes(f)).map(([f, r]) => { r = tab(r, 32).map(x => [...String(x)].slice(0, 32)); const sz = Math.max(0, ...r.map(x => x.length)); return [f, r.map(x => [...x, ...Array(sz - x.length).fill(x.at(-1) ?? ' ')].join(''))]; }).filter(([, r]) => r.length && r[0].length));
       const s = b.s.slice(0, 3).map(v => zakres(v, .2, 48)), m = b.m === null || b.m === undefined ? Object.values(k)[0]?.[0] || pierwszy : Mm(b.m), w = [];
       for (const c0 of liczby(b.c, 3) ? [b.c] : tab(b.c, 24).filter(c => liczby(c, 3))) {
-        const c = c0.slice(0, 3).map(v => zakres(v, -16, 32)), o = { c, s, m, ton: licz(b.ton, -4, 4, 0), pow: licz(b.pow, -.2, .5, 0), k, tex }; opcja(o, 'obr', obrot(b.obr, c)); w.push(o);
+        const c = c0.slice(0, 3).map(v => zakres(v, -16, 32)), o = { c, s, m, ton: licz(b.ton, -4, 4, 0), pow: licz(b.pow, -.2, .5, 0), k, tex }; opcja(o, 'obr', obrot(b.obr, c)); if (b.wieko === true) o.wieko = true; czesc(o, b.czesc); w.push(o);
       }
       // lustro: ten sam klocek po drugiej stronie modelu (x: lewo i prawo, z: przód i tył)
       for (const [os, i, A, B] of [['x', 0, 'east', 'west'], ['z', 2, 'south', 'north']]) if (typeof b.lustro === 'string' && b.lustro.includes(os)) for (const o of [...w]) {
@@ -294,11 +384,17 @@ const PixelModel = (() => {
       const wolne = Math.max(0, 260 - klockow); klockow += w.length; return w.slice(0, wolne);
     });
     const nazwa = String(w.nazwa || 'Model').slice(0, 40), typ = Object.hasOwn(TYPY, w.typ) ? w.typ : 'miecz';
-    return { pomysl: String(w.pomysl || '').slice(0, 300), nazwa, typ, chwyt: liczby(w.chwyt, 2) ? punkt(w.chwyt) : typ === 'luk' ? [8, 8] : [8, -8], ziarno: Math.round(licz(w.ziarno, 1, 9999, 1 + [...nazwa].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 9999, 7))), mat, plyty, klocki };
+    // ruch części: { czas: sekundy pętli, czesci: [{ c: nazwa części, os, punkt: [x, y, z], klatki: [[chwila 0–1, kąt, [dx, dy, dz]?], …] }] }
+    const czesci = tab(w.anim?.czesci, 6).flatMap(c => {
+      if (!c || typeof c.c !== 'string') return [];
+      const klatki = tab(c.klatki, 16).filter(k => Array.isArray(k) && liczby(k, 2)).map(k => [zakres(k[0], 0, 1), zakres(k[1], -90, 90), liczby(k[2], 3) ? k[2].slice(0, 3).map(v => zakres(v, -16, 16)) : [0, 0, 0]]).sort((a, b) => a[0] - b[0]);
+      return klatki.length > 1 ? [{ c: c.c.slice(0, 16), os: ['x', 'y', 'z'].includes(c.os) ? c.os : 'y', punkt: liczby(c.punkt, 3) ? c.punkt.slice(0, 3).map(v => zakres(v, -16, 32)) : [8, 8, 8], klatki }] : [];
+    });
+    return { pomysl: String(w.pomysl || '').slice(0, 300), nazwa, typ, chwyt: liczby(w.chwyt, 2) ? punkt(w.chwyt) : typ === 'luk' ? [8, 8] : [8, -8], ziarno: Math.round(licz(w.ziarno, 1, 9999, 1 + [...nazwa].reduce((a, c) => (a * 31 + c.codePointAt(0)) % 9999, 7))), ...(typ === 'skrzynka' && { zawias: liczby(w.zawias, 2) ? [zakres(w.zawias[0], 0, 31), zakres(w.zawias[1], -16, 32)] : [10, 0] }), ...(czesci.length && { anim: { czas: licz(w.anim.czas, .5, 4, 2), czesci } }), mat, plyty, klocki };
   }
   // odpowiedź AI: JSON, czasem z blokiem kodu albo zdaniem dookoła
   const json = t => JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
 
-  return { TYPY, WZORY: Object.keys(WZORY), popraw, json, zbuduj, trzymanie, obraz };
+  return { TYPY, WZORY: Object.keys(WZORY), RUCHY: Object.keys(RUCHY), popraw, json, ruszaSie, zbuduj, otworz, animuj, odwroc, trzymanie, obraz };
 })();
 module.exports = PixelModel;

@@ -11,7 +11,7 @@ const rodzaj = (req: Request) => {
 
 export async function GET(req: Request) {
   const kind = rodzaj(req);
-  if (kind !== "ikony" && naLocalhoscie(req)) return Response.json({ dostep: true, admin: true });
+  if (naLocalhoscie(req)) return Response.json({ dostep: true, admin: true });
   const u = await currentUser();
   if (u && isAdmin(u)) return Response.json({ dostep: true, admin: true });
   const k = await keyFromCookie(kind);

@@ -1,257 +1,231 @@
 <!DOCTYPE html>
-<html lang="pl">
+<html lang="pl" class="z-ai">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pixel ramki</title>
 <link rel="stylesheet" href="../afto.css">
 <style>
-/* układ generatora ramek, ten sam co w generatorze ikon; wspólne elementy (kolory, kapsuły, kafelki) są w ../afto.css */
-body{overflow:hidden}
-.app{display:grid;grid-template-columns:400px minmax(0,1fr);height:100vh}
-.panel{display:flex;flex-direction:column;min-height:0;margin:14px;padding:14px;border:1px solid var(--line);border-radius:28px;background:linear-gradient(180deg,rgba(255,255,255,.03),transparent 40%),var(--panel);box-shadow:0 30px 80px -20px rgba(0,0,0,.85)}
-.tresc{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;margin:0 -6px;padding:0 6px 4px;display:grid;align-content:start;gap:12px}
-.karta{padding:14px;display:grid;gap:12px}
-.pod{color:var(--muted);font-size:13px;margin:0 4px}
-.pod.zle{color:#ff8f80}
-.karta.pod{margin:0}
-.pod a{color:#a996ff}
-[hidden]{display:none!important}
-.siatka{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.siatka .chip{display:grid;place-items:center;aspect-ratio:2;padding:8px}
-.siatka .chip img{width:100%;height:100%;object-fit:contain}
+/* tylko to, co inne niż w pozostałych generatorach z AI; scena, biblioteka i pole czatu są w ../afto.css */
+#bib{--kafel:132px;--kafel-wys:66px;--proporcje:2}
 #gotowe .chip{background:var(--bg)}
-#duzy{image-rendering:pixelated;image-rendering:crisp-edges}
-.barwy{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-height:64px}
-.barwy .hexk{width:34px;height:34px}
-.barwy .hexk:focus-within{outline:2px solid var(--accent-2);outline-offset:3px}
-.barwy .btn{height:34px;padding:0 12px;margin-left:auto;font-size:13px}
-/* podgląd i pobieranie po prawej */
-.scena{display:flex;flex-direction:column;gap:16px;min-height:0;padding:14px 14px 14px 0}
-.szach{flex:1;min-height:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;padding:28px;border:1px solid var(--line);border-radius:28px;overflow:hidden}
-#duzy{display:block;flex:none}
-.nazwa{color:var(--muted);font-size:14px}
-.wynik{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px;border-radius:28px}
-.wym{color:var(--muted);font-size:14px;font-variant-numeric:tabular-nums;margin-right:auto;padding-left:6px}
-.wynik .btn{height:46px}
-/* telefon: podgląd przyklejony u góry, pod nim ustawienia, na końcu pobieranie */
-@media (max-width:820px){
-  body{overflow:auto}
-  .app{display:flex;flex-direction:column;height:auto;min-height:100vh}
-  .scena{display:contents}
-  .szach{order:-1;position:sticky;top:0;z-index:2;flex:none;height:30vh;min-height:190px;gap:10px;padding:12px;border-width:0 0 1px;border-radius:0}
-  .panel{order:1;margin:12px 10px;padding:12px;border-radius:24px}
-  .tresc{overflow:visible}
-  .wynik{order:2;margin:0 10px 16px;border-radius:24px}
-  .wynik .seg{flex:1 1 100%}
-  .wynik .btn{flex:1}
-  .wym{flex:1 1 100%;padding:0 6px}
-}
-/* na afto.works/narzedzia: bez tła ramki, panel, podgląd i pobieranie to osobne kafelki */
-.w-ramce body{background:none}
-.w-ramce .app{gap:16px}
-.w-ramce .panel{margin:0}
-.w-ramce .scena{padding:0}
-@media (max-width:820px){.w-ramce .szach{border-width:1px;border-radius:24px}.w-ramce .panel{margin:12px 0}.w-ramce .wynik{margin:0 0 16px}}
+.studio{--ruch-szer:128px}
+/* kolory ramki: kółka w pasku pod podglądem */
+.barwy{display:flex;align-items:center;gap:6px;height:44px;padding:0 6px;border-radius:999px;border:1px solid var(--line-2);background:var(--panel)}
+.barwy .hexk{width:30px;height:30px}
+.barwy .hexk:focus-within{outline:2px solid var(--accent-2);outline-offset:2px}
+.barwy button{height:30px;padding:0 10px;border:0;border-radius:999px;background:rgba(255,255,255,.06);color:var(--ink);font-size:13px;cursor:pointer}
 </style>
 <script>if (self !== top) document.documentElement.classList.add("w-ramce") // na afto.works/narzedzia</script>
 </head>
 <body>
-<div class="app">
-  <aside class="panel">
-    <div class="tresc">
-      <div class="tyt">Generuj z AI</div>
-      <form class="karta" id="kod" hidden>
-        <p class="pod">Generowanie z AI jest płatne. Kod dostępu kupisz na <a href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Discordzie</a>.</p>
-        <div class="pole"><input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu"></div>
-        <button class="btn glowny" id="aktywuj">Aktywuj kod</button>
-        <p class="pod" id="kod-stan" aria-live="polite"></p>
+<section class="zamek tlo-sceny" id="zamek" hidden>
+  <div class="zamek-karta">
+    <span class="zamek-ikona" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg></span>
+    <h1>Pixel ramki</h1>
+    <p>Żeby korzystać z tej zakładki, potrzebujesz kodu. Kupisz go na Discordzie.</p>
+    <a class="btn glowny" href="https://discord.gg/cmxqNvjfS3" target="_blank" rel="noopener">Kup kod na Discordzie</a>
+    <div class="zamek-kod">
+      <p>Masz już kod?</p>
+      <form class="czat-pole" id="kod">
+        <input type="text" id="kod-in" maxlength="12" placeholder="Kod dostępu, np. ABCD-2345" autocomplete="off" aria-label="Kod dostępu">
+        <button class="wyslij" id="aktywuj" aria-label="Aktywuj kod"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
       </form>
-      <form class="karta" id="gen" hidden>
-        <div class="pole"><input type="text" id="opis" maxlength="160" placeholder="np. piracki statek, niebieski i złoty" autocomplete="off" aria-label="Opis ramki"></div>
-        <button class="btn glowny" id="generuj">Generuj</button>
-        <p class="pod" id="stan" aria-live="polite">Opisz klimat, kształt i kolory. AI ułoży ramkę od nowa.</p>
-      </form>
-      <div class="tyt">Format</div>
-      <div class="seg" data-k="format" role="group" aria-label="Format ramki"><button type="button" data-v="embed">Embed</button><button type="button" data-v="szeroka">16:9</button><button type="button" data-v="kwadrat">Kwadrat</button></div>
-      <div class="tyt">Kolory</div>
-      <div class="karta barwy" id="barwy"></div>
-      <div class="tyt" id="t-moje" hidden>Wygenerowane</div>
-      <div class="siatka" id="moje" hidden></div>
-      <div class="tyt">Przykłady</div>
-      <div class="siatka" id="gotowe"></div>
+      <p class="czat-stan" id="kod-stan" aria-live="polite"></p>
     </div>
-  </aside>
-  <main class="scena">
-    <div class="szach tlo-sceny">
+  </div>
+</section>
+
+<div class="studio" id="studio" hidden>
+  <main class="scena tlo-sceny">
+    <div class="scena-gora"><span class="nazwa" id="nazwa"></span><span class="konto" id="konto"></span></div>
+    <div class="podglad" id="podglad">
       <canvas id="duzy" aria-label="Podgląd ramki"></canvas>
-      <span class="nazwa" id="nazwa"></span>
+      <div class="krecek" id="krecek" hidden><i></i><span id="krecek-t"></span></div>
     </div>
-    <section class="karta wynik" id="wynik" hidden>
-      <div class="seg" data-k="skala" role="group" aria-label="Rozmiar pliku"><button type="button" data-v="1">×1</button><button type="button" data-v="2">×2</button><button type="button" data-v="4">×4</button><button type="button" data-v="8">×8</button></div>
-      <span class="wym" id="wym"></span>
-      <button class="btn glowny" id="png">Pobierz PNG</button>
-      <button class="btn" id="kopiuj">Kopiuj obrazek</button>
-    </section>
+    <div id="ruchy-pasek" role="group" aria-label="Animacja" hidden></div>
+    <div id="rozmiary-pasek" role="group" aria-label="Rozmiar pliku" hidden></div>
+    <div id="formaty" role="group" aria-label="Format ramki" hidden></div>
+    <div class="pasek">
+      <div class="opcje">
+        <button type="button" class="rozwijka" id="format-btn" aria-expanded="false" aria-controls="formaty"><span class="et">Format</span> <b></b></button>
+        <button type="button" class="rozwijka" id="ruch-btn" aria-expanded="false" aria-controls="ruchy-pasek">Animacja <b></b></button>
+        <div class="barwy" id="barwy" role="group" aria-label="Kolory ramki"></div>
+      </div>
+      <div class="pobierz" id="pobierz">
+        <button type="button" class="rozwijka" id="rozmiar-btn" aria-expanded="false" aria-controls="rozmiary-pasek"><span class="et">Rozmiar</span> <b></b></button>
+        <button type="button" class="btn" id="gif">Pobierz GIF</button>
+        <button type="button" class="btn glowny" id="png">Pobierz PNG</button>
+      </div>
+    </div>
   </main>
+
+  <form class="czat" id="czat">
+    <div class="wzory" id="sc" hidden></div>
+    <div class="czat-pole">
+      <span class="kontekst" id="kontekst" hidden>Zmieniasz <b></b><button type="button" id="nowa" title="Nowa ramka" aria-label="Nowa ramka">×</button></span>
+      <input type="text" id="opis" maxlength="160" placeholder="Opisz ramkę, np. piracki statek, niebieski i złoty, światełka dookoła" autocomplete="off" aria-label="Opis ramki">
+      <button class="wyslij" id="wyslij" aria-label="Generuj"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+    </div>
+    <p class="czat-stan" id="stan" aria-live="polite"></p>
+  </form>
+
+  <section class="biblioteka" id="bib" aria-label="Ramki">
+    <div class="bib-gl"><button type="button" data-b="moje">Wygenerowane<span id="ile"></span></button><button type="button" data-b="gotowe">Gotowe</button></div>
+    <div class="bib-lista" id="moje" data-pusto="Tu pojawią się ramki, które wygenerujesz"></div>
+    <div class="bib-lista" id="gotowe" hidden></div>
+  </section>
+
 </div>
 <script src="../kolor.js"></script>
+<script src="../wzory.js"></script>
+<script src="../studio.js"></script>
 <script>
 const $ = s => document.querySelector(s);
 const KLUCZ = 'afto-pixel-ramki-3', STARY = 'afto-pixel-ramki-2';
 const odczyt = k => { try { return JSON.parse(localStorage.getItem(k)) || {}; } catch (e) { return {}; } };
-let GOTOWE = [];
+let GOTOWE = [], nowa = false; // nowa: „Nowa ramka” kliknięte, następna wiadomość nie zmienia wybranej
 // wyb to id ramki: numer gotowej albo losowe id wygenerowanej; kolory to jej barwy po zmianach
-const S = Object.assign({ skala: '4', format: 'embed', wyb: '0', kolory: null, moje: [] }, odczyt(KLUCZ));
+const S = Object.assign({ skala: '4', format: 'embed', ruch: 'brak', wyb: '0', kolory: null, moje: [] }, odczyt(KLUCZ));
 const zapisz = () => { try { localStorage.setItem(KLUCZ, JSON.stringify(S)); } catch (e) {} };
 
 const doBloba = c => new Promise(r => c.toBlob(r, 'image/png'));
 const mig = (b, t) => { const o = b.dataset.o || (b.dataset.o = b.textContent); b.textContent = t; clearTimeout(b._t); b._t = setTimeout(() => { b.textContent = o; }, 1500); };
 const laduje = (b, on) => { b.disabled = on; b.setAttribute('aria-busy', on); }; // trzy kropki w przycisku, styl w ../afto.css
-const nazwaPliku = () => 'ramka-' + (ramka().nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + '.png';
 const ramka = () => [...S.moje, ...GOTOWE].find(r => r.id === S.wyb);
+const swoja = () => S.moje.some(r => r.id === S.wyb); // przykłady są tylko na pokaz, pobiera się i zmienia to, co wygenerowane
+const plik = rozsz => 'ramka-' + (ramka().nazwa.toLowerCase().replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'pixel') + (S.skala === '1' ? '' : '-x' + S.skala) + rozsz;
 
-// ramkę rysuje serwer, strona dostaje gotowy obrazek w prawdziwym rozmiarze i tylko go powiększa
-const adres = (id, format, kolory) => `/api/ramka?r=${id}&f=${format}` + (kolory ? '&k=' + kolory.map(k => k.slice(1)).join(',') : '');
-let obraz = null, wczytanie = null, czekaj = 0;
+// ramkę rysuje serwer, strona dostaje gotowy obrazek w prawdziwym rozmiarze i tylko go powiększa; animacja to klatki jedna pod drugą
+const KLATEK = 16, rusza = () => S.ruch !== 'brak';
+const adres = (id, format, kolory, ruch) => `/api/ramka?r=${id}&f=${format}` + (kolory ? '&k=' + kolory.map(k => k.slice(1)).join(',') : '') + (ruch && ruch !== 'brak' ? '&ruch=' + ruch : '');
+const inne = () => S.kolory.join() !== ramka().kolory.join();
+const teraz = ruch => adres(S.wyb, S.format, inne() && S.kolory, ruch);
+let obraz = null, wczytanie = null, czekaj = 0, klatka = 0;
 function pobierz() {
   clearTimeout(czekaj);
   if (!ramka() || !S.kolory) return; // lista gotowych jeszcze się wczytuje
-  const o = new Image(); o.src = adres(S.wyb, S.format, inne() && S.kolory);
+  const o = new Image(); o.src = teraz(S.ruch); o.klatek = rusza() ? KLATEK : 1;
   const p = wczytanie = o.decode().then(() => { if (p === wczytanie) { obraz = o; rysuj(); } return o; });
   p.catch(() => { if (p === wczytanie) $('#nazwa').textContent = 'Nie udało się wczytać ramki, odśwież stronę'; });
-  return p;
 }
-const plik = async () => {
-  const o = await pobierz(), c = document.createElement('canvas'); c.width = o.naturalWidth * S.skala; c.height = o.naturalHeight * S.skala;
-  const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, c.width, c.height); return doBloba(c);
-};
+setInterval(() => { if (obraz?.klatek > 1) { klatka = (klatka + 1) % obraz.klatek; rysuj(); } }, 100); // 100 ms na klatkę, tyle samo co w GIF-ie
 
 function rysuj() {
   if (!obraz) return;
-  const d = $('#duzy'), sz = $('.szach'), o = { width: obraz.naturalWidth, height: obraz.naturalHeight }, gest = devicePixelRatio || 1, st = getComputedStyle(sz);
-  const miejsce = [sz.clientWidth - 2 * parseFloat(st.paddingLeft), sz.clientHeight - 2 * parseFloat(st.paddingTop) - 40];
+  const d = $('#duzy'), pg = $('#podglad'), o = { width: obraz.naturalWidth, height: obraz.naturalHeight / obraz.klatek }, gest = devicePixelRatio || 1;
   // skala całkowita w pikselach ekranu, żeby każdy piksel ramki był tak samo duży; na telefonie byłaby za mała, więc tam wypełnia szerokość
-  const s = Math.min(miejsce[0] / o.width, miejsce[1] / o.height) * gest, k = s < 2 ? 4 : Math.floor(s);
+  const s = Math.min((pg.clientWidth - 32) / o.width, (pg.clientHeight - 32) / o.height) * gest, k = s < 2 ? 4 : Math.floor(s);
   d.width = o.width * k; d.height = o.height * k; d.style.width = o.width * (s < 2 ? s : k) / gest + 'px'; d.style.imageRendering = s < 2 ? 'auto' : '';
-  const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(obraz, 0, 0, d.width, d.height);
+  const x = d.getContext('2d'); x.imageSmoothingEnabled = false; x.clearRect(0, 0, d.width, d.height); x.drawImage(obraz, 0, (klatka % obraz.klatek) * o.height, o.width, o.height, 0, 0, d.width, d.height);
+  if (wymiary.bok !== o.width + 'x' + o.height) { wymiary.bok = o.width + 'x' + o.height; wymiary(); } // inny format: inne wymiary
   $('#nazwa').textContent = ramka().nazwa;
-  $('#wym').textContent = `${o.width * S.skala} × ${o.height * S.skala} px`;
 }
 function kafle(el, lista) {
   el.replaceChildren(...lista.map(r => {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.z = r.id;
-    b.setAttribute('aria-label', r.nazwa); b.title = r.nazwa; b.append(Object.assign(new Image(), { src: adres(r.id, 'embed'), alt: '', draggable: false })); return b;
+    b.setAttribute('aria-label', r.nazwa); b.title = r.nazwa; b.append(Object.assign(new Image(), { src: adres(r.id, 'embed'), alt: '', draggable: false, loading: 'lazy' })); return b;
   }));
 }
-const inne = () => S.kolory.join() !== ramka().kolory.join();
 // kółka z kolorami budujemy tylko przy zmianie ramki: otwarte okienko koloru trzyma się swojego pola
 function barwy() {
   $('#barwy').replaceChildren(...S.kolory.map((kolor, i) => {
     const l = document.createElement('label'), p = document.createElement('input'); l.className = 'hexk'; l.style.setProperty('--c', kolor);
     p.type = 'color'; p.value = kolor; p.dataset.i = i; p.setAttribute('aria-label', `Kolor ${i + 1}`); l.append(p); return l;
-  }), Object.assign(document.createElement('button'), { type: 'button', className: 'btn', id: 'cofnij', textContent: 'Przywróć', hidden: !inne() }));
+  }), Object.assign(document.createElement('button'), { type: 'button', id: 'cofnij', textContent: 'Przywróć', hidden: !inne() }));
 }
 function ui() {
-  $('#wynik').hidden = !S.moje.some(r => r.id === S.wyb); // przykłady są tylko na pokaz, pobiera się to, co wygenerowane
-  $('#moje').hidden = $('#t-moje').hidden = !S.moje.length;
-  document.querySelectorAll('.siatka .chip').forEach(b => { const on = b.dataset.z === S.wyb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-  document.querySelectorAll('.seg button').forEach(b => { const on = b.dataset.v === S[b.parentNode.dataset.k]; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  $('#ile').textContent = S.moje.length || '';
+  $('#pobierz').hidden = !swoja(); $('#gif').hidden = !rusza(); wymiary();
+  st.kontekst(swoja() && !nowa ? ramka().nazwa : null, 'Co zmienić albo jak ma się ruszać?');
+  wr.ustaw(ramka() && S.kolory ? RUCHY.map(([v, nazwa]) => ({ v, nazwa, src: adres(S.wyb, S.format, inne() && S.kolory, v) })) : null, S.ruch); // ta sama ramka w każdej animacji
+  document.querySelectorAll('.bib-lista .chip').forEach(b => { const on = b.dataset.z === S.wyb; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+  wf.ustaw(FORMATY, S.format);
 }
 function zmien(p) { Object.assign(S, p); zapisz(); rysuj(); ui(); }
-function wybierz(wyb) { S.wyb = wyb; zmien({ kolory: [...ramka().kolory] }); pobierz(); barwy(); }
+const RUCHY = [['brak', 'Bez ruchu'], ['ruch', 'Ruch'], ['blysk', 'Błysk'], ['obieg', 'Światła'], ['tecza', 'Tęcza']];
+// rozmiar pliku w pikselach: ramka w wybranym formacie razy skala; GIF ×8 byłby za ciężki, więc przy ruchu najwyżej ×4
+const wrr = wyborListy('#rozmiar-btn', { wybierz: v => zmien({ skala: v }) });
+// format ramki: kształt w okienku i wymiary jednej klatki (jak w src/lib/pixel/ramka.js)
+const FORMATY = [{ v: 'embed', nazwa: 'Embed', opis: '420×170', ksztalt: [24, 10] }, { v: 'szeroka', nazwa: '16:9', opis: '384×216', ksztalt: [22, 13] }, { v: 'kwadrat', nazwa: 'Kwadrat', opis: '220×220', ksztalt: [15, 15] }];
+const wf = wyborListy('#format-btn', { wybierz: v => { zmien({ format: v }); pobierz(); } });
+function wymiary() {
+  const w = obraz?.naturalWidth, h = obraz && obraz.naturalHeight / obraz.klatek;
+  wrr.ustaw(w ? ['1', '2', '4', '8'].filter(v => v !== '8' || !rusza() || S.skala === '8').map(v => ({ v, nazwa: `${w * v}×${h * v}` })) : [], S.skala);
+}
+const wr = wyborRuchu({ wybierz: v => { zmien({ ruch: v }); pobierz(); }, klatek: (o, v) => (v === 'brak' ? 1 : KLATEK), bok: 112, wys: 45 });
+function wybierz(wyb) { if (wyb !== S.wyb) nowa = false; S.wyb = wyb; zmien({ kolory: [...ramka().kolory] }); pobierz(); barwy(); }
 
 $('#barwy').addEventListener('input', e => {
   if (e.target.type !== 'color') return;
   S.kolory[e.target.dataset.i] = e.target.value; e.target.parentNode.style.setProperty('--c', e.target.value);
   zapisz(); $('#cofnij').hidden = !inne();
-  clearTimeout(czekaj); czekaj = setTimeout(pobierz, 120); // przeciąganie po polu barw nie wysyła zapytania na każdy ruch
+  clearTimeout(czekaj); czekaj = setTimeout(() => { pobierz(); ui(); }, 120); // przeciąganie po polu barw nie wysyła zapytania na każdy ruch
 });
 
-const stan = (t, zle) => { $('#stan').textContent = t; $('#stan').classList.toggle('zle', !!zle); };
-$('#gen').addEventListener('submit', async e => {
-  e.preventDefault();
-  const opis = $('#opis').value.trim(), b = $('#generuj');
-  if (opis.length < 2) return stan('Opisz ramkę, np. „piracki statek, niebieski i złoty”.', true);
-  laduje(b, true); stan('AI układa ramkę, to potrwa do minuty…');
+// Jedno pole jak w czacie: bez wybranej własnej ramki AI układa nową, z wybraną ją poprawia. Ruch z opisu włącza się sam.
+$('#czat').addEventListener('submit', async e => {
+  e.preventDefault(); if (st.trwa) return;
+  const opis = $('#opis').value.trim(), popraw = swoja() && !nowa ? S.wyb : undefined;
+  if (opis.length < 2 && (popraw || !screeny.dane().length)) return st.stan(popraw ? 'Napisz, co zmienić albo jak ma się ruszać.' : 'Opisz ramkę, np. „piracki statek, niebieski i złoty”, albo wklej screena.', true);
+  st.zajety(popraw ? 'AI poprawia ramkę, to potrwa do minuty' : 'AI układa ramkę, to potrwa do minuty');
   try {
-    const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ opis, byly: S.moje.slice(0, 3).map(r => r.id) }) });
+    const tresc = popraw ? { opis, popraw, obrazki: screeny.dane(), kolory: inne() ? S.kolory.map(k => k.slice(1)).join(',') : undefined } : { opis, obrazki: screeny.dane(), byly: S.moje.slice(0, 3).map(r => r.id) };
+    const r = await fetch('/api/ramka', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(tresc) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw Object.assign(new Error(j.blad || 'Coś poszło nie tak, spróbuj jeszcze raz'), { kod: r.status === 401 || r.status === 403 });
-    S.moje = [j.ramka, ...S.moje].slice(0, 12); kafle($('#moje'), S.moje); wybierz(j.ramka.id);
-    laduje(b, false); await dostep(null, 'Gotowe! ');
+    $('#opis').value = ''; screeny.wyczysc(); // jak w czacie: wysłane znika z pola
+    S.moje = [j.ramka, ...S.moje].slice(0, 24); if (j.ruch) S.ruch = j.ruch;
+    kafle($('#moje'), S.moje); wybierz(j.ramka.id); st.zakladka('moje'); st.dostep();
   } catch (er) {
-    laduje(b, false);
-    if (er.kod) dostep(null, '', er.message);
-    else stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : er.message, true);
-  }
+    st.stan(er instanceof TypeError ? 'Brak połączenia, spróbuj jeszcze raz' : er.message, true);
+    if (er.kod) st.dostep(null, er.message);
+  } finally { st.zajety(false); }
 });
+// zdjęcia i screeny, na których AI ma się wzorować; idą z najbliższą wiadomością, nigdzie ich nie zapisujemy
+const screeny = wzory({ tekst: $('#opis'), lista: $('#sc') });
+const st = studio({ kod: '/api/ikona/kod?co=ramki', czego: 'ramek', naDostep: wczytaj, nowa: () => { nowa = true; ui(); } });
 
-// Płatny dostęp jak w Pixel icon: kod na ramki z Discorda (serwer pamięta go w ciasteczku), limit ramek i przerwa między nimi
-const KOD = '/api/ikona/kod?co=ramki';
-let odlicz = 0;
-function odliczaj(ms) {
-  const b = $('#generuj'), koniec = Date.now() + ms; clearInterval(odlicz);
-  const tik = () => { const s = Math.ceil((koniec - Date.now()) / 1000); b.disabled = s > 0; b.textContent = s > 0 ? `Generuj (${s} s)` : 'Generuj'; if (s <= 0) clearInterval(odlicz); };
-  tik(); odlicz = setInterval(tik, 250);
-}
-const kodStan = (t, zle) => { $('#kod-stan').textContent = t; $('#kod-stan').classList.toggle('zle', !!zle); };
-async function dostep(d, przed = '', blad = '') {
-  d = d || await fetch(KOD).then(r => r.json()).catch(() => ({ dostep: false }));
-  $('#gen').hidden = !d.dostep; $('#kod').hidden = !!d.dostep; stare();
-  if (!d.dostep) return kodStan(blad || d.blad || '', !!(blad || d.blad));
-  if (d.admin) return stan(przed + 'Admin: generujesz bez limitu.');
-  stan(`${przed}Zostało ramek: ${d.left}, dostęp do ${new Date(d.expires).toLocaleDateString('pl-PL', { day: 'numeric', month: 'long' })}.`);
-  if (d.wait) odliczaj(d.wait);
-}
 // ramki wygenerowane, zanim rysowanie przeszło na serwer: wymieniamy zapisane projekty na id (do usunięcia po 31 stycznia 2027)
-let wymiana = false;
 async function stare() {
-  const moje = odczyt(STARY).moje; if (wymiana || !moje?.length) return;
-  wymiana = true;
+  const moje = odczyt(STARY).moje; if (!moje?.length) return;
   try {
     const r = await fetch('/api/ramka', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ramki: moje }) });
-    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ramki].slice(0, 12); zapisz(); localStorage.removeItem(STARY); kafle($('#moje'), S.moje); ui(); }
+    if (r.ok) { S.moje = [...S.moje, ...(await r.json()).ramki].slice(0, 24); zapisz(); localStorage.removeItem(STARY); kafle($('#moje'), S.moje); ui(); }
   } catch (er) {}
-  wymiana = false;
 }
-$('#kod').addEventListener('submit', async e => {
-  e.preventDefault();
-  const b = $('#aktywuj'); laduje(b, true); kodStan('');
-  try {
-    const r = await fetch(KOD, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kod: $('#kod-in').value }) });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) kodStan(j.blad || 'Nie udało się, spróbuj jeszcze raz', true);
-    else dostep(j, 'Kod aktywny! ');
-  } catch (er) { kodStan('Brak połączenia, spróbuj jeszcze raz', true); }
-  laduje(b, false);
-});
-dostep();
+// przykłady serwer podaje tylko z kodem, więc wczytujemy je dopiero po wejściu
+async function wczytaj() {
+  GOTOWE = await fetch('/api/ramka').then(r => (r.ok ? r.json() : [])).catch(() => []);
+  kafle($('#gotowe'), GOTOWE); kafle($('#moje'), S.moje);
+  if (!ramka()) S.wyb = (S.moje[0] || GOTOWE[0])?.id;
+  if (!ramka()) return ui();
+  if (S.kolory?.length !== ramka().kolory.length) S.kolory = [...ramka().kolory]; // gotowa ramka mogła się od tego czasu zmienić
+  st.zakladka(S.moje.length ? 'moje' : 'gotowe'); pobierz(); barwy(); ui(); stare();
+}
+st.dostep();
 
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.z) wybierz(b.dataset.z);
   else if (b.id === 'cofnij') wybierz(S.wyb);
-  else if (b.dataset.v) { zmien({ [b.parentNode.dataset.k]: b.dataset.v }); if (b.parentNode.dataset.k === 'format') pobierz(); }
-  else if (b.id === 'png' && obraz) {
-    const a = document.createElement('a'); laduje(b, true);
-    try { a.href = URL.createObjectURL(await plik()); } catch (er) { return mig(b, 'Nie udało się'); } finally { laduje(b, false); }
-    a.download = nazwaPliku(); a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
-  } else if (b.id === 'kopiuj' && obraz) {
-    try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': plik() })]); mig(b, 'Skopiowano'); }
-    catch (er) { mig(b, 'Nie udało się'); }
+  else if ((b.id === 'png' || b.id === 'gif') && ramka()) {
+    laduje(b, true);
+    try {
+      let blob;
+      if (b.id === 'gif') { const r = await fetch(teraz(S.ruch) + '&gif=' + Math.min(4, S.skala)); if (!r.ok) throw new Error(); blob = await r.blob(); } // GIF najwyżej ×4, serwer
+      else { // PNG zawsze nieruchomy, powiększa przeglądarka
+        const o = new Image(); o.src = teraz(null); await o.decode();
+        const c = document.createElement('canvas'); c.width = o.naturalWidth * S.skala; c.height = o.naturalHeight * S.skala;
+        const x = c.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(o, 0, 0, c.width, c.height); blob = await doBloba(c);
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = plik(b.id === 'gif' ? '.gif' : '.png'); a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); // Safari najpierw pyta o zgodę na pobieranie, link musi przeżyć odpowiedź
+    } catch (er) { mig(b, 'Nie udało się'); } finally { laduje(b, false); }
   }
 });
-
-fetch('/api/ramka').then(r => r.json()).then(g => {
-  GOTOWE = g; kafle($('#gotowe'), GOTOWE); kafle($('#moje'), S.moje);
-  if (!ramka()) S.wyb = '0';
-  if (S.kolory?.length !== ramka().kolory.length) S.kolory = [...ramka().kolory]; // gotowa ramka mogła się od tego czasu zmienić
-  pobierz(); barwy(); ui();
-}).catch(() => { $('#nazwa').textContent = 'Nie udało się wczytać ramek, odśwież stronę'; });
-$('#duzy').addEventListener('contextmenu', e => { if ($('#wynik').hidden) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
-new ResizeObserver(rysuj).observe($('.szach'));
+$('#duzy').addEventListener('contextmenu', e => { if (!swoja()) e.preventDefault(); }); // bez „Zapisz obraz jako” na przykładach
+new ResizeObserver(rysuj).observe($('#podglad'));
 </script>
 </body>
 </html>

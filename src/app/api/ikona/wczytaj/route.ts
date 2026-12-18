@@ -1,5 +1,5 @@
 import sharp from "sharp";
-import { kupiony } from "@/lib/icon-keys";
+import { wlasciciel } from "@/lib/icon-keys";
 import { ikonaPng } from "@/lib/pixel/obraz";
 import PixelWczytaj from "@/lib/pixel/wczytaj.js";
 
@@ -8,7 +8,7 @@ const blad = (tekst: string, status: number) => Response.json({ blad: tekst }, {
 const ZLY = "Nie udało się otworzyć tego pliku. Wrzuć PNG, WebP, GIF albo JPG.";
 
 export async function POST(req: Request) {
-  if (!(await kupiony(req, "ikony"))) return blad("Generowanie z AI wymaga kodu dostępu", 401);
+  if (!(await wlasciciel(req, "ikony"))) return blad("Generowanie z AI wymaga kodu dostępu", 401);
   if (Number(req.headers.get("content-length")) > 4e6) return blad("Za duży plik, najwyżej 4 MB.", 413);
   try {
     const plik = sharp(await req.arrayBuffer(), { limitInputPixels: 2048 * 2048 });
